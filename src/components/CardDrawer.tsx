@@ -2,7 +2,7 @@
 
 import { ArrowUp, Briefcase, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, PenLine, Send, Trash, X } from "lucide-react";
 import { AiCardActions } from "./AiTools";
-import MediaField from "./MediaField";
+import MediaField, { MediaGallery } from "./MediaField";
 import PlacementPicker from "./PlacementPicker";
 import PlacementSwitch from "./PlacementSwitch";
 import ReviewNote from "./ReviewNote";
@@ -207,12 +207,15 @@ export default function CardDrawer({ id, onClose }: { id: string; onClose: () =>
               )}
 
               {draft.placements.includes("fb_post") && (
-                <MediaField
+                <MediaGallery
                   label={t("d.fbGraphic")}
-                  value={draft.graphicUrl}
-                  src={draft.graphicSrc}
+                  values={draft.graphicUrls}
+                  srcs={draft.graphicSrcs}
                   folder={`cards/${card.id}`}
-                  onChange={(graphicUrl, graphicSrc) => set({ graphicUrl, graphicSrc })}
+                  // functional update: uploads can finish after other edits
+                  onChange={(graphicUrls, graphicSrcs) =>
+                    setDraft((d) => (d ? { ...d, graphicUrls, graphicSrcs, graphicUrl: graphicUrls[0] ?? "", graphicSrc: graphicSrcs[0] ?? "" } : d))
+                  }
                 />
               )}
 
@@ -319,9 +322,9 @@ export default function CardDrawer({ id, onClose }: { id: string; onClose: () =>
                         v{card.versions.length - i} · {t("d.saved")} {fmtDateTime(v.at, locale)}
                       </div>
                       <pre className="max-h-32 overflow-auto font-sans whitespace-pre-wrap text-ink">{v.caption || t("d.emptyCaption")}</pre>
-                      {v.graphicUrl && (
+                      {v.graphicUrls.length > 0 && (
                         <div className="mt-1 truncate text-ink-mute">
-                          {t("d.graphic")}: {v.graphicUrl}
+                          {t("d.graphic")}: {v.graphicUrls.length > 1 ? t("up.count", { n: v.graphicUrls.length }) : v.graphicUrls[0]}
                         </div>
                       )}
                     </li>
@@ -391,10 +394,12 @@ export default function CardDrawer({ id, onClose }: { id: string; onClose: () =>
 }
 
 function pickEditable(c: ContentCard): Partial<ContentCard> {
-  const { title, category, format, jobId, caption, tiktokCaption, hashtags, cta, graphicUrl, tiktokMediaUrl, sourceLink, plannedDate, plannedTime, publishedUrl, placements, notes } = c;
-  return { title, category, format, jobId, caption, tiktokCaption, hashtags, cta, graphicUrl, tiktokMediaUrl, sourceLink, plannedDate, plannedTime, publishedUrl, placements, notes };
+  const { title, category, format, jobId, caption, tiktokCaption, hashtags, cta, graphicUrl, graphicUrls, graphicSrcs, tiktokMediaUrl, sourceLink, plannedDate, plannedTime, publishedUrl, placements, notes } = c;
+  return { title, category, format, jobId, caption, tiktokCaption, hashtags, cta, graphicUrl, graphicUrls, graphicSrcs, tiktokMediaUrl, sourceLink, plannedDate, plannedTime, publishedUrl, placements, notes };
 }
 
 function hasChanges(a: ContentCard, b: ContentCard) {
-  return JSON.stringify(pickEditable(a)) !== JSON.stringify(pickEditable(b));
+  // display links (local preview vs signed link) don't count as a change
+  const saved = (c: ContentCard) => JSON.stringify({ ...pickEditable(c), graphicSrcs: undefined });
+  return saved(a) !== saved(b);
 }

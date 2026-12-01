@@ -96,6 +96,7 @@ export interface Version {
   at: string;
   caption: string;
   graphicUrl: string;
+  graphicUrls: string[]; // all Facebook pictures of that version (old versions: just graphicUrl)
 }
 
 /** Client approval of one line of the monthly Content Calendar. */
@@ -124,9 +125,11 @@ export interface ContentCard {
   tiktokCaption: string;
   hashtags: string;
   cta: string;
-  graphicUrl: string; // Facebook image / link
+  graphicUrl: string; // first Facebook image / link (always = graphicUrls[0] ?? "")
+  graphicUrls: string[]; // all Facebook images / links, in post order (several = multi-photo post)
   tiktokMediaUrl: string; // TikTok cover / video link
   graphicSrc: string; // what to show for graphicUrl (signed link for uploads)
+  graphicSrcs: string[]; // what to show for each of graphicUrls
   tiktokSrc: string; // what to show for tiktokMediaUrl
   notes: string;
   clientNote: string; // the client's own note on a plan line

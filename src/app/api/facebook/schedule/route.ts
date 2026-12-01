@@ -20,6 +20,7 @@ type Card = {
   caption: string;
   hashtags: string;
   graphic_url: string;
+  graphic_urls?: string[] | null; // phase15.sql — several pictures = multi-photo post
   fb_post_id: string | null;
   fb_schedule_status: string | null;
   fb_scheduled_for: string | null;
@@ -32,14 +33,18 @@ async function setup(req: Request) {
   const body = await req.json().catch(() => ({}));
   if (typeof body.postId !== "string" || !body.postId) return { error: NextResponse.json({ error: "postId is required" }, { status: 400 }) };
   const sb = adminClient();
-  const { data, error } = await sb
-    .from("content_cards")
-    .select("id, stage, platforms, caption, hashtags, graphic_url, fb_post_id, fb_schedule_status, fb_scheduled_for")
-    .eq("id", body.postId)
-    .maybeSingle();
+  const read = (extra: string) =>
+    sb
+      .from("content_cards")
+      .select(`id, stage, platforms, caption, hashtags, graphic_url, fb_post_id, fb_schedule_status, fb_scheduled_for${extra}` as string)
+      .eq("id", body.postId)
+      .maybeSingle();
+  let { data, error } = await read(", graphic_urls");
+  // before phase15.sql there is no picture list — fall back to the single picture
+  if (error && /graphic_urls/.test(error.message)) ({ data, error } = await read(""));
   if (error) return { error: NextResponse.json({ error: /fb_/.test(error.message) ? "Database update needed: run supabase/phase13.sql" : error.message }, { status: 500 }) };
   if (!data) return { error: NextResponse.json({ error: "Post not found" }, { status: 404 }) };
-  return { sb, card: data as Card, body: body as { postId: string; scheduledAt?: string } };
+  return { sb, card: data as unknown as Card, body: body as { postId: string; scheduledAt?: string } };
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -70,15 +75,23 @@ export async function POST(req: Request) {
   if (!claimed?.length) return NextResponse.json({ status: "pending" });
 
   try {
-    const graphic = card.graphic_url ?? "";
-    if (VIDEO.test(graphic)) throw new FacebookError("Video posts can't be auto-scheduled — please post this one by hand.");
-    const imageUrls: string[] = [];
-    if (graphic.startsWith("sb:")) {
-      // Facebook downloads the picture right away, so a 1-hour link is enough
-      const { data, error } = await sb.storage.from("uploads").createSignedUrl(graphic.slice(3), 60 * 60);
-      if (error || !data) throw new FacebookError(`Couldn't read the uploaded picture: ${error?.message ?? "unknown"}`);
-      imageUrls.push(data.signedUrl);
-    } else if (graphic) imageUrls.push(graphic);
+    const graphics = (card.graphic_urls?.length ? card.graphic_urls : [card.graphic_url ?? ""]).filter(Boolean);
+    if (graphics.some((g) => VIDEO.test(g))) throw new FacebookError("Video posts can't be auto-scheduled — please post this one by hand.");
+    // Facebook downloads each picture right away, so 1-hour links are enough
+    const uploads = graphics.filter((g) => g.startsWith("sb:")).map((g) => g.slice(3));
+    const signed = new Map<string, string>();
+    if (uploads.length) {
+      const { data, error } = await sb.storage.from("uploads").createSignedUrls(uploads, 60 * 60);
+      if (error) throw new FacebookError(`Couldn't read the uploaded pictures: ${error.message}`);
+      for (const d of data ?? []) if (d.path && d.signedUrl) signed.set(d.path, d.signedUrl);
+    }
+    // one picture → photo post; several → multi-photo post (each uploaded published=false, then attached_media)
+    const imageUrls = graphics.map((g) => {
+      if (!g.startsWith("sb:")) return g;
+      const url = signed.get(g.slice(3));
+      if (!url) throw new FacebookError("Couldn't read one of the uploaded pictures.");
+      return url;
+    });
 
     const caption = [card.caption, card.hashtags && !card.caption.includes(card.hashtags) ? card.hashtags : ""].filter((x) => x?.trim()).join("\n\n");
     const r = await scheduleFacebookPost({ caption, imageUrls, scheduledAt: body.scheduledAt ?? "" });

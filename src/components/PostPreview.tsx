@@ -10,7 +10,7 @@ import { Logo } from "./Shell";
 export const isVideo = (u: string) => /\.(mp4|webm|mov)(\?|$)/i.test(u);
 
 /** Picture / video / link, whichever the URL is. */
-function Media({ url, stored = url, className }: { url: string; stored?: string; className?: string }) {
+function Media({ url, stored = url, className, fit = "object-contain" }: { url: string; stored?: string; className?: string; fit?: "object-contain" | "object-cover" }) {
   const { t } = useT();
   if (!url)
     return (
@@ -20,10 +20,10 @@ function Media({ url, stored = url, className }: { url: string; stored?: string;
         </span>
       </div>
     );
-  if (isVideo(url) || isVideo(stored)) return <video src={url} controls playsInline className={cn("bg-black object-contain", className)} />;
+  if (isVideo(url) || isVideo(stored)) return <video src={url} controls playsInline className={cn("bg-black", fit, className)} />;
   if (isImg(url) || stored.startsWith("sb:"))
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt="" className={cn("bg-white object-contain", className)} />;
+    return <img src={url} alt="" className={cn("bg-white", fit, className)} />;
   return (
     <a href={url} target="_blank" rel="noreferrer" className={cn("grid place-items-center bg-primary-soft/50 text-primary hover:bg-primary-soft", className)}>
       <span className="flex items-center gap-2 text-sm font-medium">
@@ -57,7 +57,11 @@ export default function PostPreview({ card, placement }: { card: ContentCard; pl
           {card.caption || <span className="text-ink-mute">{t("cf.noCaption")}</span>}
           {card.hashtags && <span className="mt-1 block text-[#1877F2]">{card.hashtags}</span>}
         </p>
-        <Media url={card.graphicSrc} stored={card.graphicUrl} className="aspect-[4/5] max-h-[560px] w-full border-y border-line" />
+        {(card.graphicUrls?.length ?? 0) > 1 ? (
+          <Collage urls={card.graphicSrcs} stored={card.graphicUrls} />
+        ) : (
+          <Media url={card.graphicSrc} stored={card.graphicUrl} className="aspect-[4/5] max-h-[560px] w-full border-y border-line" />
+        )}
         <div className="grid grid-cols-3 text-sm text-ink-soft">
           {[
             [ThumbsUp, t("cf.like")],
@@ -122,6 +126,29 @@ export default function PostPreview({ card, placement }: { card: ContentCard; pl
         <Share2 className="h-7 w-7" />
       </div>
     </Phone>
+  );
+}
+
+/** Several pictures laid out like a Facebook multi-photo post (2 side by side, 3 = 1 big + 2, 4+ = 2×2 with "+N"). Tap one to open it full size. */
+function Collage({ urls, stored }: { urls: string[]; stored: string[] }) {
+  const n = urls.length;
+  const shown = urls.slice(0, 4);
+  const more = n - shown.length;
+  return (
+    <div className={cn("grid aspect-[4/5] max-h-[560px] w-full gap-0.5 border-y border-line bg-white", n === 2 ? "grid-cols-2" : "grid-cols-2 grid-rows-2")}>
+      {shown.map((u, i) => (
+        <a
+          key={i}
+          href={u}
+          target="_blank"
+          rel="noreferrer"
+          className={cn("relative block min-h-0 overflow-hidden", n === 3 && i === 0 && "col-span-2")}
+        >
+          <Media url={u} stored={stored[i] ?? u} fit="object-cover" className="h-full w-full" />
+          {more > 0 && i === 3 && <span className="absolute inset-0 grid place-items-center bg-black/45 text-3xl font-semibold text-white">+{more}</span>}
+        </a>
+      ))}
+    </div>
   );
 }
 

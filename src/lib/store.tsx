@@ -124,9 +124,32 @@ const CARD_MAP: [keyof ContentCard, string][] = [
   ["sourceLink", "source_link"],
   ["publishedUrl", "published_url"],
 ];
+/** false until supabase/phase15.sql adds content_cards.graphic_urls (then only the first picture is saved). */
+let hasGraphicList = true;
+
+/** The picture list a patch sets: graphicUrls, or the old single graphicUrl. undefined = not changed. */
+function graphicListOf(p: Partial<ContentCard>): string[] | undefined {
+  if (p.graphicUrls !== undefined) return p.graphicUrls.filter(Boolean);
+  if (p.graphicUrl !== undefined) return p.graphicUrl ? [p.graphicUrl] : [];
+  return undefined;
+}
+
+/** Keep graphicUrl / graphicSrc (first picture) and graphicUrls / graphicSrcs in step. */
+function syncGraphics<T extends Partial<ContentCard>>(p: T): T {
+  const urls = graphicListOf(p);
+  if (urls === undefined) return p;
+  const srcs = p.graphicUrls !== undefined ? (p.graphicSrcs ?? urls) : p.graphicSrc !== undefined ? [p.graphicSrc].filter(Boolean) : urls;
+  return { ...p, graphicUrls: urls, graphicSrcs: srcs, graphicUrl: urls[0] ?? "", graphicSrc: srcs[0] ?? "" };
+}
+
 function cardPatchToRow(p: Partial<ContentCard>): Row {
   const r: Row = {};
   for (const [k, col] of CARD_MAP) if (p[k] !== undefined) r[col] = p[k];
+  const graphics = graphicListOf(p);
+  if (graphics !== undefined) {
+    r.graphic_url = graphics[0] ?? "";
+    if (hasGraphicList) r.graphic_urls = graphics;
+  }
   if ("jobId" in p) r.job_id = p.jobId || null;
   if (p.plannedDate !== undefined) r.planned_date = p.plannedDate || null;
   if (p.plannedTime !== undefined) r.planned_time = p.plannedTime || null;
@@ -185,8 +208,10 @@ function blankCard(p: Partial<ContentCard>): ContentCard {
     hashtags: "",
     cta: "",
     graphicUrl: "",
+    graphicUrls: [],
     tiktokMediaUrl: "",
     graphicSrc: "",
+    graphicSrcs: [],
     tiktokSrc: "",
     placements: ["fb_post"],
     notes: "",
@@ -207,7 +232,7 @@ function blankCard(p: Partial<ContentCard>): ContentCard {
     versions: [],
     comments: [],
     createdAt: now(),
-    ...p,
+    ...syncGraphics(p),
   };
 }
 
@@ -267,6 +292,9 @@ function toPlacements(raw: string[] | null, format: string): Placement[] {
 /** Uploaded files are stored as "sb:<path>" in text columns. */
 export const SB = "sb:";
 const sbPath = (v: string) => (v.startsWith(SB) ? v.slice(SB.length) : null);
+/** A row's Facebook pictures: the graphic_urls list, or (older rows / before phase15.sql) the single graphic_url. */
+const graphicsOfRow = (r: { graphic_url?: string | null; graphic_urls?: string[] | null }): string[] =>
+  r.graphic_urls?.length ? r.graphic_urls.filter(Boolean) : r.graphic_url ? [r.graphic_url] : [];
 
 /** Upload one file to the private "uploads" bucket with a progress callback. Returns the storage path. */
 export async function uploadFile(
@@ -308,7 +336,7 @@ export async function uploadFile(
 async function checkSchema(): Promise<string[]> {
   const probe = async (cols: string) =>
     !(await supabase.from("content_cards").select(cols).limit(1)).error;
-  const [p4, p5, p12, p13] = await Promise.all([
+  const [p4, p5, p12, p13, p15] = await Promise.all([
     probe("plan_status, plan_note, plan_at, posted"),
     probe("client_note"),
     // AI month plan holiday edits; only the manager can read the table, so only report it for them
@@ -318,8 +346,10 @@ async function checkSchema(): Promise<string[]> {
       .limit(1)
       .then((r) => !r.error || !/month_holidays|schema cache|does not exist/i.test(r.error.message)),
     probe("fb_post_id, fb_schedule_status, fb_schedule_error, fb_scheduled_for"),
+    probe("graphic_urls"),
   ]);
-  return [!p4 && "phase4.sql", !p5 && "phase5.sql", !p12 && "phase12.sql", !p13 && "phase13.sql"].filter(
+  hasGraphicList = p15;
+  return [!p4 && "phase4.sql", !p5 && "phase5.sql", !p12 && "phase12.sql", !p13 && "phase13.sql", !p15 && "phase15.sql"].filter(
     (x): x is string => !!x,
   );
 }
@@ -410,7 +440,7 @@ async function loadAll(): Promise<DB> {
     ...(ideas.data ?? []).flatMap((i) => i.images ?? []),
     ...(shots.data ?? []).flatMap((x) => x.images ?? []),
     ...(cards.data ?? []).flatMap((c) =>
-      [sbPath(c.graphic_url ?? ""), sbPath(c.tiktok_media_url ?? "")].filter(
+      [...graphicsOfRow(c).map(sbPath), sbPath(c.tiktok_media_url ?? "")].filter(
         (x): x is string => !!x,
       ),
     ),
@@ -429,7 +459,9 @@ async function loadAll(): Promise<DB> {
   return {
     profiles: people,
     jobs: (jobs.data ?? []).map(jobFromRow),
-    cards: (cards.data ?? []).map((r): ContentCard => ({
+    cards: (cards.data ?? []).map((r): ContentCard => {
+      const graphics = graphicsOfRow(r);
+      return {
       id: r.id,
       title: r.title,
       category: toCategory(r.category),
@@ -441,9 +473,11 @@ async function loadAll(): Promise<DB> {
       tiktokCaption: r.tiktok_caption ?? "",
       hashtags: r.hashtags,
       cta: r.cta,
-      graphicUrl: r.graphic_url,
+      graphicUrl: graphics[0] ?? "",
+      graphicUrls: graphics,
       tiktokMediaUrl: r.tiktok_media_url ?? "",
-      graphicSrc: src(r.graphic_url ?? ""),
+      graphicSrc: src(graphics[0] ?? ""),
+      graphicSrcs: graphics.map(src),
       tiktokSrc: src(r.tiktok_media_url ?? ""),
       placements: toPlacements(r.platforms, r.format),
       notes: r.notes ?? "",
@@ -484,6 +518,7 @@ async function loadAll(): Promise<DB> {
           at: v.created_at,
           caption: v.caption,
           graphicUrl: v.graphic_url,
+          graphicUrls: graphicsOfRow(v),
         })),
       comments: (comments.data ?? [])
         .filter((c) => c.card_id === r.id)
@@ -495,7 +530,8 @@ async function loadAll(): Promise<DB> {
           at: c.created_at,
         })),
       createdAt: r.created_at,
-    })),
+      };
+    }),
     references: (refs.data ?? []).map((r): Reference => ({
       id: r.id,
       kind: r.kind,
@@ -904,16 +940,17 @@ function useStoreValue() {
       );
       return c.id;
     },
-    updateCard(id: string, patch: Partial<ContentCard>) {
+    updateCard(id: string, rawPatch: Partial<ContentCard>) {
       const c = find(id);
       if (!c) return;
+      const patch = syncGraphics(rawPatch);
       const full = { ...patch };
       const captionChanged =
         (patch.caption !== undefined && patch.caption !== c.caption) ||
         (patch.tiktokCaption !== undefined &&
           patch.tiktokCaption !== c.tiktokCaption);
       const graphicChanged =
-        (patch.graphicUrl !== undefined && patch.graphicUrl !== c.graphicUrl) ||
+        (patch.graphicUrls !== undefined && patch.graphicUrls.join("\n") !== c.graphicUrls.join("\n")) ||
         (patch.tiktokMediaUrl !== undefined &&
           patch.tiktokMediaUrl !== c.tiktokMediaUrl);
       // an approved post that changes must be confirmed again
@@ -944,7 +981,8 @@ function useStoreValue() {
           : d,
       );
 
-      const snapshot = { caption: c.caption, graphic_url: c.graphicUrl };
+      const snapshot: Row = { caption: c.caption, graphic_url: c.graphicUrl };
+      if (hasGraphicList) snapshot.graphic_urls = c.graphicUrls;
       const saved = run(
         async () => {
           const out = [];
@@ -955,15 +993,15 @@ function useStoreValue() {
               // skip if the latest saved version already has exactly this text + graphic
               const { data: last } = await supabase
                 .from("card_versions")
-                .select("caption, graphic_url")
+                .select((hasGraphicList ? "caption, graphic_url, graphic_urls" : "caption, graphic_url") as string)
                 .eq("card_id", id)
                 .order("created_at", { ascending: false })
                 .limit(1)
-                .maybeSingle();
+                .maybeSingle<{ caption: string; graphic_url: string; graphic_urls?: string[] | null }>();
               if (
                 last &&
                 last.caption === snapshot.caption &&
-                last.graphic_url === snapshot.graphic_url
+                graphicsOfRow(last).join("\n") === c.graphicUrls.join("\n")
               )
                 return { error: null };
               return supabase

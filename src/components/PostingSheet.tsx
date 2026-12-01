@@ -74,7 +74,9 @@ function PlaceRow({ card, placement, manager }: { card: ContentCard; placement: 
   const [copied, setCopied] = useState(false);
   const p = card.posted[placement];
   const caption = placement === "tiktok" ? card.tiktokCaption || card.caption : placement === "fb_story" ? "" : card.caption;
-  const media = VERTICAL.includes(placement) ? card.tiktokSrc || card.graphicSrc : card.graphicSrc;
+  const vertical = VERTICAL.includes(placement);
+  // feed post: every picture of a multi-photo post; vertical: the one video (or the first picture)
+  const media = (vertical ? [card.tiktokSrc || card.graphicSrc] : card.graphicSrcs).filter(Boolean);
 
   return (
     <div className={cn("rounded-2xl border bg-surface p-3 transition", p ? "border-green-200" : "border-line")}>
@@ -124,11 +126,12 @@ function PlaceRow({ card, placement, manager }: { card: ContentCard; placement: 
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? t("d.copied") : t("d.copyCaption")}
               </Button>
             )}
-            {media && (
-              <a href={media} target="_blank" rel="noreferrer" download className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-medium shadow-raised hover:bg-gray-50">
+            {media.map((m, i) => (
+              <a key={i} href={m} target="_blank" rel="noreferrer" download className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-medium shadow-raised hover:bg-gray-50">
                 <Download className="h-3.5 w-3.5" /> {t("post.download")}
+                {media.length > 1 && ` ${i + 1}`}
               </a>
-            )}
+            ))}
           </div>
         </div>
       )}
