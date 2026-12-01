@@ -57,7 +57,8 @@ import {
   placementsOf,
   salaryText,
   shrinkImage,
-  toISODate,
+  todayJST,
+  jstToDate,
   uid,
 } from "./utils";
 
@@ -157,7 +158,7 @@ function cardPatchToRow(p: Partial<ContentCard>): Row {
 /** Planned date + time as an ISO instant. They're saved without a time zone, so they mean this browser's local time. */
 function scheduledIso(c: ContentCard): string {
   if (!c.plannedDate) return "";
-  const d = new Date(`${c.plannedDate}T${c.plannedTime || "19:00"}:00`);
+  const d = jstToDate(c.plannedDate, c.plannedTime); // planned time is Japan time
   return Number.isNaN(d.getTime()) ? "" : d.toISOString();
 }
 
@@ -191,7 +192,7 @@ function blankCard(p: Partial<ContentCard>): ContentCard {
     notes: "",
     clientNote: "",
     sourceLink: "",
-    plannedDate: toISODate(new Date()),
+    plannedDate: todayJST(),
     plannedTime: "19:00",
     publishedUrl: "",
     contentApproval: { status: "none" },
@@ -1017,18 +1018,18 @@ function useStoreValue() {
             }
           : d,
       );
-      void fbSync(
-        c,
-        { ...c, ...patch },
-        run(
-          () =>
-            supabase
-              .from("content_cards")
-              .update(cardPatchToRow(patch))
-              .eq("id", id),
-          `moved "${c.title}" to ${STAGE_LABEL[to]}`,
-        ),
+      const saved = run(
+        () =>
+          supabase
+            .from("content_cards")
+            .update(cardPatchToRow(patch))
+            .eq("id", id),
+        `moved "${c.title}" to ${STAGE_LABEL[to]}`,
       );
+      // dragged into Review → tell the client (Telegram + phone), same as "Send for review"
+      if (patch.review?.status === "review") saved.then((ok) => void (ok && notify("review", id)));
+      if (to === "published" && c.stage !== "published") saved.then((ok) => void (ok && notify("posted", id)));
+      void fbSync(c, { ...c, ...patch }, saved);
       return { ok: true };
     },
     requestContentApproval(id: string) {

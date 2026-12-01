@@ -62,6 +62,7 @@ import {
   platformsOf,
   salaryText,
   toISODate,
+  todayJST,
   waitingPlanMonths,
 } from "@/lib/utils";
 
@@ -200,7 +201,7 @@ export default function PlanPage() {
       : monthName;
   const open = (id: string) =>
     manager ? setEditing({ id }) : setReviewing({ id });
-  const todayIso = toISODate(new Date());
+  const todayIso = todayJST();
   const editCard = editing?.id
     ? db.cards.find((c) => c.id === editing.id)
     : undefined;
@@ -654,7 +655,7 @@ function PlanMonth({
   const { t, locale } = useT();
   const edit = useContext(EditCtx);
   const [over, setOver] = useState("");
-  const today = toISODate(new Date());
+  const today = todayJST();
   const start = startOfWeek(
     new Date(cursor.getFullYear(), cursor.getMonth(), 1),
   );
@@ -865,7 +866,7 @@ function PlanTable({
               const list = lines.filter((c) => c.plannedDate === iso);
               const d = new Date(iso + "T00:00:00");
               const weekend = d.getDay() === 0 || d.getDay() === 6;
-              const isToday = iso === toISODate(new Date());
+              const isToday = iso === todayJST();
               const dateCell = (rows: number) => (
                 <td
                   rowSpan={rows}
@@ -931,7 +932,7 @@ function PlanCardList({
   manager: boolean;
 }) {
   const { locale } = useT();
-  const today = toISODate(new Date());
+  const today = todayJST();
   return (
     <div className="space-y-4">
       {days.map((iso) => {
@@ -1054,7 +1055,7 @@ function PlanMonthPhone({
   manager: boolean;
 }) {
   const { t, locale } = useT();
-  const today = toISODate(new Date());
+  const today = todayJST();
   const ym = monthKey(cursor);
   const [picked, setPicked] = useState(() =>
     today.startsWith(ym) ? today : (cards.find((c) => c.plannedDate.startsWith(ym))?.plannedDate ?? `${ym}-01`),
@@ -1825,7 +1826,7 @@ function PlanLineDialog({
   const s = useDB();
   const { t, locale } = useT();
   // Hiring → "Add to calendar": offer the reserved hiring slots (from today on) instead of a new line
-  const todayIso = toISODate(new Date());
+  const todayIso = todayJST();
   const [slots] = useState(() =>
     !card && init?.jobId
       ? s.db.cards

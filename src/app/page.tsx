@@ -14,7 +14,7 @@ import WeekTimeline, { startOfWeek } from "@/components/WeekTimeline";
 import { useT } from "@/lib/i18n";
 import { useDB } from "@/lib/store";
 import type { ContentCard } from "@/lib/types";
-import { addDays, can, cn, confirmTab, fmtDate, needsEdit, placementsOf, toISODate, visibleCards } from "@/lib/utils";
+import { addDays, can, cn, confirmTab, fmtDate, needsEdit, placementsOf, todayJST, visibleCards } from "@/lib/utils";
 
 export default function Home() {
   const s = useDB();
@@ -23,7 +23,7 @@ export default function Home() {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
 
   const cards = visibleCards(db.cards, role);
-  const today = toISODate(new Date());
+  const today = todayJST();
   // "Going live soon": posts the client already approved (or is checking now), next ones first
   const upcoming = cards
     .filter((c) => c.plannedDate >= today && (c.stage === "approved" || c.stage === "review"))
@@ -172,7 +172,7 @@ function ViewAll({ href }: { href: string }) {
 function Upcoming({ card, highlight }: { card: ContentCard; highlight: boolean }) {
   const { t, locale } = useT();
   const { openCard } = useUI();
-  const diff = Math.round((new Date(card.plannedDate + "T00:00:00").getTime() - new Date(toISODate(new Date()) + "T00:00:00").getTime()) / 86400000);
+  const diff = Math.round((new Date(card.plannedDate + "T00:00:00").getTime() - new Date(todayJST() + "T00:00:00").getTime()) / 86400000);
   const when = diff === 0 ? t("up.today") : diff === 1 ? t("up.tomorrow") : t("up.inDays", { n: diff });
   return (
     <button

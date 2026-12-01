@@ -24,7 +24,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useT, type TKey } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import type { Role } from "@/lib/types";
-import { cn, visibleCards, waitingPlanMonths } from "@/lib/utils";
+import { cn, todayJST, visibleCards, waitingPlanMonths } from "@/lib/utils";
 import CardDrawer from "./CardDrawer";
 import Login from "./Login";
 import NewPostDialog from "./NewPostDialog";
@@ -129,7 +129,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     const m = waitingPlanMonths(cards, role)[0];
     return m ? `/plan?month=${m}` : "/plan";
   })();
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = todayJST();
   const toPost = cards.filter((c) => c.stage === "approved" && c.plannedDate <= todayIso).length;
   const changes = cards.filter((c) => c.review.status === "changes").length;
   const newIdeas = db?.ideas.filter((i) => i.status === "new").length ?? 0;
@@ -243,7 +243,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               </nav>
 
               {/* search */}
-              <div ref={search.ref} className="relative max-lg:order-1">
+              <div ref={search.ref} className="relative hidden lg:block">
                 <IconButton onClick={() => search.setOpen(!search.open)} aria-label={t("nav.search")} className="bg-surface/60">
                   <Search />
                 </IconButton>

@@ -75,8 +75,8 @@ export async function POST(req: Request) {
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const first = `${ym}-01`;
   const last = `${ym}-${pad(lastDay)}`;
-  // Myanmar time — "today" for the team
-  const today = new Date(Date.now() + 6.5 * 3600000).toISOString().slice(0, 10);
+  // Japan time — all schedules are JST
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 
   const sb = adminClient();
   const [cardsRes, holRes] = await Promise.all([

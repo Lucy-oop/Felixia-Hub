@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
 import type { Placement } from "@/lib/types";
-import { toISODate } from "@/lib/utils";
+import { todayJST } from "@/lib/utils";
 import PlacementPicker from "./PlacementPicker";
 import { Button, Field, inputCls } from "./ui";
 
@@ -19,7 +19,7 @@ export default function NewPostDialog({
   const { t } = useT();
   const [title, setTitle] = useState("");
   const [placements, setPlacements] = useState<Placement[]>(["fb_post"]);
-  const [date, setDate] = useState(toISODate(new Date()));
+  const [date, setDate] = useState(todayJST());
   const [time, setTime] = useState("19:00");
 
   return (

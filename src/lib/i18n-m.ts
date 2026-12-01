@@ -1,6 +1,9 @@
 /** Mobile + phone-notification strings — merged into the dictionaries via i18n-p2.ts. */
 
 export const mEn = {
+  "push.test": "Send test notification",
+  "push.testSent": "Sent ✓ — check your lock screen",
+  "push.testFailed": "Couldn't send — turn off and on again",
   "post.subClient": "Posts you approved and what is already live.",
   "post.noDay": "No posts this day.",
   "post.upcoming": "Coming up",
@@ -34,6 +37,9 @@ export const mEn = {
 export type MKey = keyof typeof mEn;
 
 export const mJa: Record<MKey, string> = {
+  "push.test": "テスト通知を送る",
+  "push.testSent": "送信しました ✓ ロック画面を確認してください",
+  "push.testFailed": "送信できませんでした。オフ→オンにしてください",
   "post.subClient": "あなたが承認した投稿と、公開済みの投稿です。",
   "post.noDay": "この日の投稿はありません。",
   "post.upcoming": "これから",
@@ -65,6 +71,9 @@ export const mJa: Record<MKey, string> = {
 };
 
 export const mMy: Record<MKey, string> = {
+  "push.test": "စမ်းသပ် Notification ပို့မယ်",
+  "push.testSent": "ပို့ပြီးပါပြီ ✓ — Lock screen ကို ကြည့်ပါ",
+  "push.testFailed": "ပို့လို့ မရပါ — ပိတ်ပြီး ပြန်ဖွင့်ပါ",
   "post.subClient": "သင်အတည်ပြုထားသော ပို့စ်များနှင့် တင်ပြီးသားများ။",
   "post.noDay": "ဒီနေ့အတွက် ပို့စ် မရှိပါ။",
   "post.upcoming": "လာမည့်ပို့စ်များ",

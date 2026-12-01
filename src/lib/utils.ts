@@ -16,6 +16,24 @@ export const uid = () =>
 
 export const now = () => new Date().toISOString();
 
+/** All planned dates/times in the app are Japan time (JST, UTC+9) — whatever phone or computer you use. */
+export const APP_TZ = "Asia/Tokyo";
+
+/** Today's date in Japan, yyyy-mm-dd. */
+export function todayJST() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: APP_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+/** A Date whose local fields show the current Japan date (for calendar cursors / week starts). */
+export function nowJST() {
+  return new Date(todayJST() + "T00:00:00");
+}
+
+/** Planned date + time (Japan) → exact moment, e.g. "2026-12-17" + "19:00" → 10:00 UTC. */
+export function jstToDate(date: string, time = "19:00") {
+  return new Date(`${date}T${(time || "19:00").slice(0, 5)}:00+09:00`);
+}
+
 export function toISODate(d: Date) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");

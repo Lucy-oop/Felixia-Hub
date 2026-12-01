@@ -2,8 +2,16 @@
 
 import { BellOff, BellRing, Check, Share, SquarePlus } from "lucide-react";
 import { useEffect, useState } from "react";
+
+async function sendTest() {
+  const { data } = await supabase.auth.getSession();
+  const r = await fetch("/api/push/test", { method: "POST", headers: { Authorization: `Bearer ${data.session?.access_token}` } });
+  const j = (await r.json().catch(() => ({}))) as { ok?: boolean };
+  return !!j.ok;
+}
 import { useT } from "@/lib/i18n";
 import { usePush } from "@/lib/push-client";
+import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui";
 
@@ -73,6 +81,7 @@ export function PushCard() {
 export function PushMenuRow() {
   const { t } = useT();
   const { state, busy, enable, disable } = usePush(true);
+  const [test, setTest] = useState<"" | "ok" | "fail">("");
   if (state === "loading" || state === "unsupported") return null;
   const on = state === "on";
   return (
@@ -95,6 +104,14 @@ export function PushMenuRow() {
           </button>
         )}
       </div>
+      {on && (
+        <button
+          onClick={async () => setTest((await sendTest()) ? "ok" : "fail")}
+          className="mt-1 ml-6 text-xs font-medium text-primary hover:underline"
+        >
+          {test === "ok" ? t("push.testSent") : test === "fail" ? t("push.testFailed") : t("push.test")}
+        </button>
+      )}
       {state === "install" && <p className="mt-1 text-xs text-ink-mute">{t("push.installSteps")}</p>}
       {state === "denied" && <p className="mt-1 text-xs text-ink-mute">{t("push.denied")}</p>}
     </div>

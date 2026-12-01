@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
 import { PLACEMENTS, type ContentCard } from "@/lib/types";
-import { addDays, cn, confirmTab, needsEdit, placementsOf, toISODate } from "@/lib/utils";
+import { addDays, cn, confirmTab, needsEdit, placementsOf, todayJST, toISODate } from "@/lib/utils";
 import { useUI } from "./Shell";
 import { PlacementMark, REVIEW_DOT, STAGE_STYLE } from "./ui";
 
@@ -45,7 +45,7 @@ export default function WeekTimeline({
   const openCard = onOpen ?? defaultOpen;
   const [over, setOver] = useState("");
   const dates = Array.from({ length: days }, (_, i) => addDays(start, i));
-  const today = toISODate(new Date());
+  const today = todayJST();
   const todayIdx = dates.findIndex((d) => toISODate(d) === today);
   const cols = `minmax(150px, 180px) repeat(${days}, minmax(${days > 7 ? 100 : 92}px, 1fr))`;
   const wide = days <= 7;

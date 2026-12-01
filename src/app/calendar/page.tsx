@@ -11,7 +11,7 @@ import WeekTimeline, { startOfWeek } from "@/components/WeekTimeline";
 import { useT } from "@/lib/i18n";
 import { useDB } from "@/lib/store";
 import type { ContentCard } from "@/lib/types";
-import { addDays, can, cn, placementsOf, toISODate, visibleCards } from "@/lib/utils";
+import { addDays, can, cn, placementsOf, todayJST, toISODate, visibleCards } from "@/lib/utils";
 
 type View = "month" | "list";
 
@@ -23,7 +23,7 @@ export default function PostingCalendarPage() {
   const [view, setView] = useState<View>("month");
   const [cursor, setCursor] = useState(() => new Date());
   const [open, setOpen] = useState<string | null>(null);
-  const today = toISODate(new Date());
+  const today = todayJST();
   const phone = usePhone();
   // phones open on the list (easier to read than a 7-column grid)
   useEffect(() => {
@@ -211,7 +211,7 @@ function PostChip({ card, onOpen }: { card: ContentCard; onOpen: () => void }) {
 
 function ListView({ cards, onOpen }: { cards: ContentCard[]; onOpen: (id: string) => void }) {
   const { t, locale } = useT();
-  const today = toISODate(new Date());
+  const today = todayJST();
   if (!cards.length) return <Empty>{t("post.empty")}</Empty>;
   const groups = cards.reduce<Record<string, ContentCard[]>>((acc, c) => ((acc[c.plannedDate] ??= []).push(c), acc), {});
   return (
@@ -298,7 +298,7 @@ function PostRow({ card: c, onOpen }: { card: ContentCard; onOpen: () => void })
 /** Phone month: dot calendar — tap a day to see its posts below. */
 function MonthPhone({ cursor, cards, onOpen }: { cursor: Date; cards: ContentCard[]; onOpen: (id: string) => void }) {
   const { t, locale } = useT();
-  const today = toISODate(new Date());
+  const today = todayJST();
   const ym = toISODate(cursor).slice(0, 7);
   const [picked, setPicked] = useState(today);
   const day = picked.startsWith(ym) ? picked : today.startsWith(ym) ? today : `${ym}-01`;
