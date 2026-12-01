@@ -78,42 +78,106 @@ export function PushCard() {
 }
 
 /** Avatar menu row (client): on/off switch for phone notifications. */
+const LAST_KEY = "felixia.push.last";
+
+/** Avatar menu / More sheet (client): smooth on/off switch for phone notifications. */
 export function PushMenuRow() {
   const { t } = useT();
   const { state, busy, enable, disable } = usePush(true);
-  const [test, setTest] = useState<"" | "ok" | "fail">("");
-  if (state === "loading" || state === "unsupported") return null;
-  const on = state === "on";
+  const [test, setTest] = useState<"" | "sending" | "ok" | "fail">("");
+  // what the switch shows right now: moves the moment it's tapped, the real result catches up after
+  const [want, setWant] = useState<boolean | null>(null);
+  // last known state → the row shows instantly (no pop-in) while the phone is checked
+  const [last, setLast] = useState<boolean | null>(null);
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem(LAST_KEY);
+      if (v) setLast(v === "on");
+    } catch {}
+  }, []);
+  useEffect(() => {
+    if (state !== "on" && state !== "off") return;
+    setLast(state === "on");
+    try {
+      localStorage.setItem(LAST_KEY, state);
+    } catch {}
+  }, [state]);
+
+  if (state === "unsupported") return null;
+  if (state === "loading" && last === null) return null;
+  const real = state === "loading" ? !!last : state === "on";
+  const on = want ?? real;
+  const canSwitch = state === "on" || state === "off" || state === "loading";
+  const working = busy || (want !== null && want !== real);
+
+  const toggle = async () => {
+    if (!canSwitch || busy || state === "loading") return;
+    const next = !real;
+    setWant(next);
+    try {
+      navigator.vibrate?.(8);
+    } catch {}
+    await (next ? enable() : disable());
+    setWant(null); // the real state takes over (snaps back smoothly if it failed)
+    if (!next) setTest("");
+  };
+
   return (
-    <div className="rounded-xl px-2 py-2">
-      <div className="flex items-center gap-2 text-sm">
-        {on ? <BellRing className="h-4 w-4 text-primary" /> : <BellOff className="h-4 w-4 text-ink-soft" />}
+    <div className="rounded-xl px-2 py-1">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-busy={working}
+        aria-label={t("push.menu")}
+        onClick={toggle}
+        disabled={!canSwitch}
+        className="flex w-full items-center gap-2.5 rounded-xl py-1.5 text-left text-sm select-none active:opacity-80"
+      >
+        <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors duration-300", on ? "bg-primary-soft text-primary" : "bg-frame text-ink-soft")}>
+          {on ? <BellRing className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+        </span>
         <span className="flex-1 text-ink">{t("push.menu")}</span>
-        {(state === "on" || state === "off") && (
-          <button
-            role="switch"
-            aria-checked={on}
-            aria-label={t("push.menu")}
-            disabled={busy}
-            onClick={() => (on ? disable() : enable())}
-            className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50", on ? "bg-primary" : "bg-chip")}
+        {canSwitch && (
+          <span
+            aria-hidden
+            className={cn(
+              "relative h-[30px] w-[50px] shrink-0 rounded-full transition-colors duration-300 ease-out",
+              on ? "bg-primary" : "bg-chip shadow-[inset_0_0_0_1px_var(--color-line)]",
+            )}
           >
-            <span className={cn("absolute top-0.5 left-0.5 grid h-5 w-5 place-items-center rounded-full bg-white shadow transition-transform", on && "translate-x-5")}>
-              {on && <Check className="h-3 w-3 text-primary" />}
+            <span
+              className={cn(
+                "absolute top-[3px] left-[3px] grid h-6 w-6 place-items-center rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.18)] transition-transform duration-300 [transition-timing-function:cubic-bezier(0.34,1.4,0.64,1)]",
+                on && "translate-x-5",
+              )}
+            >
+              {working ? (
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/25 border-t-primary" />
+              ) : (
+                <Check className={cn("h-3.5 w-3.5 text-primary transition-all duration-200", on ? "scale-100 opacity-100" : "scale-50 opacity-0")} strokeWidth={3} />
+              )}
             </span>
-          </button>
+          </span>
         )}
+      </button>
+      <div className={cn("grid transition-all duration-300 ease-out", real && !working ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
+        <div className="overflow-hidden">
+          <button
+            type="button"
+            disabled={test === "sending"}
+            onClick={async () => {
+              setTest("sending");
+              setTest((await sendTest()) ? "ok" : "fail");
+            }}
+            className="mb-1 ml-[42px] text-xs font-medium text-primary hover:underline disabled:opacity-60"
+          >
+            {test === "ok" ? t("push.testSent") : test === "fail" ? t("push.testFailed") : t("push.test")}
+          </button>
+        </div>
       </div>
-      {on && (
-        <button
-          onClick={async () => setTest((await sendTest()) ? "ok" : "fail")}
-          className="mt-1 ml-6 text-xs font-medium text-primary hover:underline"
-        >
-          {test === "ok" ? t("push.testSent") : test === "fail" ? t("push.testFailed") : t("push.test")}
-        </button>
-      )}
-      {state === "install" && <p className="mt-1 text-xs text-ink-mute">{t("push.installSteps")}</p>}
-      {state === "denied" && <p className="mt-1 text-xs text-ink-mute">{t("push.denied")}</p>}
+      {state === "install" && <p className="mt-1 ml-[42px] text-xs text-ink-mute">{t("push.installSteps")}</p>}
+      {state === "denied" && <p className="mt-1 ml-[42px] text-xs text-ink-mute">{t("push.denied")}</p>}
     </div>
   );
 }
