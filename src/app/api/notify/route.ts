@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminClient, appUrl, caller, esc, hasAdmin, sendTelegram } from "@/lib/server";
+import { clientTodo, hasPush, sendPush, type PushMessage } from "@/lib/push";
 
 type Event = "review" | "changes" | "approved" | "idea" | "job" | "jobUpdated" | "application" | "plan" | "planChanges" | "planFixed" | "clientNote" | "posted";
 type Role = "manager" | "client";
@@ -9,8 +10,8 @@ type Role = "manager" | "client";
  * Body: { event, id } — id is the card / job / inquiry it is about.
  */
 export async function POST(req: Request) {
-  // alerts need the server key + bot; without them, skip quietly
-  if (!hasAdmin() || !process.env.TELEGRAM_BOT_TOKEN) return NextResponse.json({ ok: true, skipped: true });
+  // alerts need the server key + (Telegram bot or phone push); without them, skip quietly
+  if (!hasAdmin() || (!process.env.TELEGRAM_BOT_TOKEN && !hasPush())) return NextResponse.json({ ok: true, skipped: true });
   const me = await caller(req);
   if (!me) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   const { event, id } = (await req.json().catch(() => ({}))) as { event?: Event; id?: string };
@@ -90,7 +91,41 @@ export async function POST(req: Request) {
   }
 
   if (!to.length) return NextResponse.json({ ok: true });
-  const { data: people } = await sb.from("profiles").select("id, telegram_chat_id").in("role", to).not("telegram_chat_id", "is", null);
-  await Promise.all((people ?? []).filter((p) => p.id !== me.id).map((p) => sendTelegram(p.telegram_chat_id, text)));
-  return NextResponse.json({ ok: true, sent: people?.length ?? 0 });
+  const { data: people } = await sb.from("profiles").select("id, role, telegram_chat_id").in("role", to);
+  const others = (people ?? []).filter((p) => p.id !== me.id);
+  if (process.env.TELEGRAM_BOT_TOKEN) await Promise.all(others.filter((p) => p.telegram_chat_id).map((p) => sendTelegram(p.telegram_chat_id, text)));
+
+  // phone notification — client only (the manager doesn't want them)
+  const clients = others.filter((p) => p.role === "client").map((p) => p.id as string);
+  if (clients.length && hasPush()) {
+    const msg = await pushFor(event, id, sb);
+    if (msg) {
+      const todo = await clientTodo(sb);
+      await sendPush(sb, clients, { ...msg, badge: todo.posts + todo.lines });
+    }
+  }
+  return NextResponse.json({ ok: true, sent: others.length });
+}
+
+/** Short phone notification (Myanmar first, English after) for events that reach the client. */
+async function pushFor(event: Event, id: string | undefined, sb: ReturnType<typeof adminClient>): Promise<Omit<PushMessage, "badge"> | null> {
+  const title = async () => {
+    const { data } = await sb.from("content_cards").select("title, planned_date").eq("id", id ?? "").single();
+    return { t: (data?.title as string) ?? "", month: String(data?.planned_date ?? "").slice(0, 7) };
+  };
+  if (event === "review") {
+    const c = await title();
+    return { title: "🟡 ပို့စ်အသစ် စစ်ပေးပါ · New post to check", body: `“${c.t}” — အတည်ပြုရန် နှိပ်ပါ / Tap to approve`, url: "/confirm", tag: `review-${id}` };
+  }
+  if (event === "plan")
+    return { title: "📅 Content plan အသစ် · New content plan", body: `${id ?? ""} ခေါင်းစဉ်များ စစ်ပြီး အတည်ပြုပေးပါ / Please check and approve`, url: `/plan?month=${id ?? ""}`, tag: `plan-${id}` };
+  if (event === "planFixed") {
+    const c = await title();
+    return { title: "✏️ ခေါင်းစဉ် ပြင်ပြီးပါပြီ · Headline updated", body: `“${c.t}” — ပြန်စစ်ပေးပါ / Please check again`, url: `/plan${c.month ? `?month=${c.month}` : ""}`, tag: `planfix-${id}` };
+  }
+  if (event === "posted") {
+    const c = await title();
+    return { title: "🚀 တင်ပြီးပါပြီ · Published", body: `“${c.t}”`, url: "/calendar", tag: `posted-${id}` };
+  }
+  return null;
 }

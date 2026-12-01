@@ -33,7 +33,18 @@ const blank = (): JobOrder => ({
   createdAt: now(),
 });
 
+/** Hiring is the manager's page only (the client no longer sees it). */
 export default function JobsPage() {
+  const { role } = useDB();
+  const router = useRouter();
+  const blocked = role === "client";
+  useEffect(() => {
+    if (blocked) router.replace("/");
+  }, [blocked, router]);
+  return blocked ? null : <JobsManager />;
+}
+
+function JobsManager() {
   const s = useDB();
   const router = useRouter();
   const { db, role } = s;
@@ -257,10 +268,10 @@ function PasteJobDialog({ job, hasPosts, onClose, onSent }: { job?: JobOrder; ha
 
   return (
     <Portal>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/25 p-3 backdrop-blur-[2px] sm:p-6" onClick={onClose}>
+      <div className="animate-fade fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-ink/25 backdrop-blur-[2px] sm:items-center sm:p-6" onClick={onClose}>
         <form
           onClick={(e) => e.stopPropagation()}
-          className="animate-rise flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-[28px] border border-edge bg-frame shadow-float"
+          className="animate-dialog flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border border-edge bg-frame pb-[env(safe-area-inset-bottom)] shadow-float sm:rounded-[28px] sm:pb-0"
           onSubmit={async (e) => {
             e.preventDefault();
             if (!text.trim()) return;
@@ -446,10 +457,10 @@ function JobForm({ job, isNew, onClose, onSave }: { job: JobOrder; isNew: boolea
   };
   return (
     <Portal>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/25 p-3 backdrop-blur-[2px] sm:p-6" onClick={onClose}>
+      <div className="animate-fade fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-ink/25 backdrop-blur-[2px] sm:items-center sm:p-6" onClick={onClose}>
         <form
           onClick={(e) => e.stopPropagation()}
-          className={cn("animate-rise flex max-h-[92vh] w-full flex-col overflow-hidden rounded-[28px] border border-edge bg-frame shadow-float", raw ? "max-w-6xl" : "max-w-2xl")}
+          className={cn("animate-dialog flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-edge bg-frame pb-[env(safe-area-inset-bottom)] shadow-float sm:rounded-[28px] sm:pb-0", raw ? "max-w-6xl" : "max-w-2xl")}
           onSubmit={(e) => {
             e.preventDefault();
             onSave(j);

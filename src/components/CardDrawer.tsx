@@ -73,7 +73,7 @@ export default function CardDrawer({ id, onClose }: { id: string; onClose: () =>
   return (
     <div className="fixed inset-0 z-50">
       <div className="absolute inset-0 bg-ink/20 backdrop-blur-[2px]" onClick={onClose} />
-      <aside className="animate-slide-in absolute inset-y-0 right-0 flex w-full max-w-2xl flex-col border-edge bg-frame shadow-float sm:inset-y-3 sm:right-3 sm:rounded-[28px] sm:border">
+      <aside className="animate-slide-in absolute inset-y-0 right-0 flex w-full max-w-2xl flex-col overscroll-contain border-edge bg-frame pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-float sm:inset-y-3 sm:right-3 sm:rounded-[28px] sm:border sm:pt-0 sm:pb-0">
         {/* header */}
         <div className="p-5 pb-4">
           <div className="flex items-start gap-3">

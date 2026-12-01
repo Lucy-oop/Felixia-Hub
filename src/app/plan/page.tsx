@@ -40,6 +40,7 @@ import {
 import WeekTimeline, { startOfWeek } from "@/components/WeekTimeline";
 import { useT } from "@/lib/i18n";
 import { useDB } from "@/lib/store";
+import { usePhone } from "@/lib/use-media";
 import {
   CATEGORIES,
   type ContentCard,
@@ -88,7 +89,10 @@ export default function PlanPage() {
   const { db, role } = s;
   const { t, locale } = useT();
   const manager = can.editCards(role);
+  const phone = usePhone();
   const [view, setView] = useState<View>("table");
+  // the 2-week timeline is too cramped on a phone → list instead
+  const shownView: View = phone && view === "timeline" ? "table" : view;
   const [cursor, setCursor] = useState(() => new Date());
   const [platform, setPlatform] = useState("");
   const [category, setCategory] = useState("");
@@ -185,13 +189,13 @@ export default function PlanPage() {
 
   const shift = (n: number) => {
     const d = new Date(cursor);
-    if (view === "timeline") d.setDate(d.getDate() + 14 * n);
+    if (shownView === "timeline") d.setDate(d.getDate() + 14 * n);
     else d.setMonth(d.getMonth() + n, 1);
     setCursor(d);
   };
   const tlStart = startOfWeek(cursor);
   const title =
-    view === "timeline"
+    shownView === "timeline"
       ? `${tlStart.toLocaleDateString(locale, { day: "numeric", month: "short" })} – ${addDays(tlStart, 13).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}`
       : monthName;
   const open = (id: string) =>
@@ -221,7 +225,7 @@ export default function PlanPage() {
 
   const views = (lines: ContentCard[]) => (
     <>
-              {view === "timeline" && (
+              {shownView === "timeline" && (
                 <WeekTimeline
                   start={tlStart}
                   days={14}
@@ -234,7 +238,14 @@ export default function PlanPage() {
                 />
               )}
 
-              {view === "month" && (
+              {shownView === "month" && phone && (
+                <PlanMonthPhone
+                  cursor={cursor}
+                  cards={lines}
+                  manager={manager}
+                />
+              )}
+              {shownView === "month" && !phone && (
                 <PlanMonth
                   cursor={cursor}
                   cards={lines}
@@ -243,11 +254,12 @@ export default function PlanPage() {
                 />
               )}
 
-              {view === "table" && (
+              {shownView === "table" && (
                 <PlanTable
                   month={month}
                   lines={lines.filter((c) => c.plannedDate.startsWith(month))}
                   manager={manager}
+                  phone={phone}
                 />
               )}
     </>
@@ -262,29 +274,30 @@ export default function PlanPage() {
               {/* header — like the original calendar */}
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h1 className="text-[28px] leading-tight font-medium tracking-tight">
+                  <h1 className="text-[22px] leading-tight font-medium tracking-tight sm:text-[28px]">
                     {t("plan.title")}
                   </h1>
-                  <p className="mt-0.5 max-w-2xl text-sm text-ink-soft">
+                  <p className="mt-0.5 hidden max-w-2xl text-sm text-ink-soft sm:block">
                     {manager ? t("plan.subManager") : t("plan.subClient")}
                   </p>
                 </div>
                 <Segmented
-                  value={view}
+                  value={shownView}
                   onChange={setView}
+                  className="w-full sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none"
                   options={[
-                    { id: "timeline", label: t("cal.timeline") },
-                    { id: "month", label: t("cal.month") },
+                    ...(phone ? [] : [{ id: "timeline" as View, label: t("cal.timeline") }]),
                     { id: "table", label: t("cal.table") },
+                    { id: "month", label: t("cal.month") },
                   ]}
                 />
               </div>
 
               {/* toolbar */}
               <div className="mb-4 flex flex-wrap items-center gap-2">
-                <div className="flex items-center rounded-full border border-line bg-surface shadow-raised">
+                <div className="flex flex-1 items-center justify-between rounded-full border border-line bg-surface shadow-raised sm:flex-none">
                   <button
-                    className="grid h-9 w-9 place-items-center text-ink-soft hover:text-ink"
+                    className="grid h-10 w-10 place-items-center text-ink-soft hover:text-ink sm:h-9 sm:w-9"
                     onClick={() => shift(-1)}
                     aria-label="Previous"
                   >
@@ -292,7 +305,7 @@ export default function PlanPage() {
                   </button>
                   <span className="px-1 text-sm font-medium">{title}</span>
                   <button
-                    className="grid h-9 w-9 place-items-center text-ink-soft hover:text-ink"
+                    className="grid h-10 w-10 place-items-center text-ink-soft hover:text-ink sm:h-9 sm:w-9"
                     onClick={() => shift(1)}
                     aria-label="Next"
                   >
@@ -302,12 +315,13 @@ export default function PlanPage() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  className="h-9"
+                  className="h-10 sm:h-9"
                   onClick={() => setCursor(new Date())}
                 >
                   {t("cal.today")}
                 </Button>
-                <div className="flex-1" />
+                <div className="hidden flex-1 sm:block" />
+                <div className={cn("-mx-1 w-full gap-2 overflow-x-auto px-1 [scrollbar-width:none] sm:mx-0 sm:flex sm:w-auto sm:px-0 [&::-webkit-scrollbar]:hidden", manager ? "flex" : "hidden")}>
                 <select
                   className={pillSelectCls}
                   value={platform}
@@ -329,6 +343,7 @@ export default function PlanPage() {
                     </option>
                   ))}
                 </select>
+                </div>
                 {manager && (
                   <MonthPlanButton
                     month={month}
@@ -427,7 +442,7 @@ export default function PlanPage() {
               <div
                 role="tablist"
                 aria-label={t("col.status")}
-                className="mb-4 flex flex-wrap items-center gap-1.5"
+                className="-mx-1 mb-4 flex items-center gap-1.5 overflow-x-auto px-1 [scrollbar-width:none] sm:flex-wrap [&::-webkit-scrollbar]:hidden"
               >
                 {chips.map(([st, n]) => {
                   const on = status === st;
@@ -438,7 +453,7 @@ export default function PlanPage() {
                       aria-selected={on}
                       onClick={() => setStatus(on && st ? "" : st)}
                       className={cn(
-                        "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition",
+                        "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition sm:h-8",
                         on
                           ? "bg-surface text-ink shadow-raised ring-1 ring-line"
                           : "text-ink-soft hover:bg-surface/70 hover:text-ink",
@@ -505,7 +520,7 @@ export default function PlanPage() {
                     </Button>
                   )}
                 </div>
-                {videoCount === 0 && view !== "month" ? (
+                {videoCount === 0 && shownView !== "month" ? (
                   <Empty>{t("plan.noVideos")}</Empty>
                 ) : (
                   views(videoLines)
@@ -515,8 +530,8 @@ export default function PlanPage() {
 
             {/* one bottom action bar — same look for both roles */}
             {(manager ? drafts > 0 || waiting > 0 : waiting > 0) && (
-              <div className="frost sticky bottom-4 z-20 flex flex-wrap items-center gap-2 rounded-[22px] p-2.5 pl-4 shadow-float ring-1 ring-line">
-                <span className="flex flex-1 items-center gap-2 text-sm text-ink">
+              <div className="frost sticky bottom-[calc(var(--dock)+0.75rem)] z-20 flex items-center gap-2 rounded-[22px] p-2 pl-3.5 shadow-float ring-1 ring-line sm:p-2.5 sm:pl-4 lg:bottom-4">
+                <span className={cn("min-w-0 flex-1 items-center gap-2 text-xs text-ink sm:flex sm:text-sm", manager ? "flex" : "hidden")}>
                   <span
                     className={cn(
                       "h-2 w-2 rounded-full",
@@ -563,7 +578,7 @@ export default function PlanPage() {
                 )}
                 {!manager && (
                   <Button
-                    className="h-10 px-5"
+                    className="h-12 flex-1 px-4 text-[15px] sm:h-10 sm:flex-none sm:px-5 sm:text-sm"
                     onClick={() =>
                       confirm(t("plan.approveAllConfirm", { n: waiting })) &&
                       s.approveAllSent(month)
@@ -580,7 +595,7 @@ export default function PlanPage() {
             {toast && (
               <div
                 role="status"
-                className="animate-rise fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm text-white shadow-float"
+                className="animate-rise fixed bottom-[calc(var(--dock)+1rem)] left-1/2 z-[60] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm whitespace-nowrap text-white shadow-float lg:bottom-6"
               >
                 <span className="inline-flex items-center gap-1.5">
                   <Check className="h-4 w-4 text-green-400" /> {toast}
@@ -768,10 +783,12 @@ function PlanTable({
   month,
   lines,
   manager,
+  phone,
 }: {
   month: string;
   lines: ContentCard[];
   manager: boolean;
+  phone?: boolean;
 }) {
   const { t, locale } = useT();
   const days: string[] = [];
@@ -787,7 +804,7 @@ function PlanTable({
     <div>
       {/* content-type mix (slim) */}
       {lines.length > 0 && (
-        <div className="mb-3">
+        <div className="mb-3 hidden md:block">
           <div className="flex h-2 overflow-hidden rounded-full bg-chip">
             {CATEGORIES.map((c) => {
               const n = lines.filter((x) => x.category === c).length;
@@ -822,6 +839,9 @@ function PlanTable({
           </div>
         </div>
       )}
+      {phone ? (
+        <PlanCardList days={days} lines={lines} manager={manager} />
+      ) : (
       <div className="-mx-1 overflow-x-auto px-1">
         <table className="w-full min-w-230 border-separate border-spacing-0 overflow-hidden rounded-2xl bg-surface text-sm shadow-card">
           <thead>
@@ -894,6 +914,209 @@ function PlanTable({
             })}
           </tbody>
         </table>
+      </div>
+      )}
+    </div>
+  );
+}
+
+/** Phone: the month as a list of day groups with one tappable card per line. */
+function PlanCardList({
+  days,
+  lines,
+  manager,
+}: {
+  days: string[];
+  lines: ContentCard[];
+  manager: boolean;
+}) {
+  const { locale } = useT();
+  const today = toISODate(new Date());
+  return (
+    <div className="space-y-4">
+      {days.map((iso) => {
+        const d = new Date(iso + "T00:00:00");
+        return (
+          <section key={iso}>
+            <h3
+              className={cn(
+                "mb-1.5 flex items-baseline gap-1.5 px-1 text-sm font-medium",
+                iso === today ? "text-primary" : "text-ink",
+              )}
+            >
+              {d.toLocaleDateString(locale, { day: "numeric", month: "short" })}
+              <span className="text-xs font-normal text-ink-mute">
+                {d.toLocaleDateString(locale, { weekday: "long" })}
+              </span>
+            </h3>
+            <div className="space-y-2">
+              {lines
+                .filter((c) => c.plannedDate === iso)
+                .map((c) => (
+                  <PlanLineCard key={c.id} card={c} manager={manager} />
+                ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Phone: one plan line as a card — tap to open; client decides right on the card. */
+function PlanLineCard({ card, manager }: { card: ContentCard; manager: boolean }) {
+  const s = useDB();
+  const { t } = useT();
+  const { openCard } = useUI();
+  const edit = useContext(EditCtx);
+  const review = useContext(ReviewCtx);
+  const st = card.plan.status;
+  const comment = clientComment(card);
+  const waitingForMe = !manager && st === "sent";
+  const open = () => (manager ? edit({ id: card.id }) : review({ id: card.id }));
+  return (
+    <article
+      className={cn(
+        "rounded-2xl bg-surface p-3.5 shadow-card ring-1 ring-line transition active:scale-[0.99]",
+        waitingForMe && "shadow-[inset_3px_0_0_var(--color-primary)] ring-primary/25",
+        manager && st === "changes" && "bg-yellow-50/70 ring-yellow-200",
+      )}
+    >
+      <button onClick={open} className="block w-full text-left">
+        <div className="flex items-center gap-2 text-xs text-ink-soft">
+          <span className="tabular-nums">{card.plannedTime}</span>
+          <CategoryChip category={card.category} className="px-2 text-[11px]" />
+          <span className="ml-auto flex -space-x-1">
+            {placementsOf(card).map((p) => (
+              <PlacementMark key={p} placement={p} className="h-5 w-5 ring-2 ring-surface" />
+            ))}
+          </span>
+        </div>
+        <p className="mt-2 text-[15px] leading-snug font-medium text-ink">{card.title}</p>
+        <VideoTypeChip card={card} />
+        {card.notes && (
+          <p className="mt-1.5 line-clamp-2 text-sm whitespace-pre-wrap text-ink-soft">{card.notes}</p>
+        )}
+        <div className="-mx-1.5 mt-1">
+          <HeadlineSteps card={card} manager={manager} />
+        </div>
+      </button>
+      {comment && (
+        <CommentView
+          label={t(manager ? "plan.clientComment" : "plan.yourComment")}
+          text={comment}
+          warn={st === "changes"}
+        />
+      )}
+      <div className="mt-3 border-t border-line pt-3">
+        {manager ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <PlanStatusPill status={st} />
+            {st === "approved" && card.stage === "idea" && (
+              <Button
+                size="sm"
+                className="ml-auto h-9"
+                onClick={() => {
+                  s.startPostFromLine(card.id);
+                  openCard(card.id);
+                }}
+              >
+                <Sparkles className="h-3.5 w-3.5" /> {t("plan.makePost")}
+              </Button>
+            )}
+            {st === "changes" && (
+              <Button size="sm" variant="secondary" className="ml-auto h-9" onClick={open}>
+                <PenLine className="h-3.5 w-3.5" /> {t("plan.fix")}
+              </Button>
+            )}
+            {card.stage !== "idea" && (
+              <span className="ml-auto text-[11px] text-ink-mute">
+                {t(`stage.${card.stage}`)}
+              </span>
+            )}
+          </div>
+        ) : (
+          <ClientDecision card={card} wide />
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** Phone month: compact grid with dots — tap a day to see its lines below. */
+function PlanMonthPhone({
+  cursor,
+  cards,
+  manager,
+}: {
+  cursor: Date;
+  cards: ContentCard[];
+  manager: boolean;
+}) {
+  const { t, locale } = useT();
+  const today = toISODate(new Date());
+  const ym = monthKey(cursor);
+  const [picked, setPicked] = useState(() =>
+    today.startsWith(ym) ? today : (cards.find((c) => c.plannedDate.startsWith(ym))?.plannedDate ?? `${ym}-01`),
+  );
+  const day = picked.startsWith(ym) ? picked : `${ym}-01`;
+  const start = startOfWeek(new Date(cursor.getFullYear(), cursor.getMonth(), 1));
+  let days = Array.from({ length: 42 }, (_, i) => addDays(start, i));
+  if (days[35].getMonth() !== cursor.getMonth()) days = days.slice(0, 35);
+  const weekdays = Array.from({ length: 7 }, (_, i) =>
+    addDays(startOfWeek(new Date()), i).toLocaleDateString(locale, { weekday: "narrow" }),
+  );
+  const list = cards.filter((c) => c.plannedDate === day);
+  return (
+    <div>
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {weekdays.map((w, i) => (
+          <div key={i} className="py-1 text-[11px] text-ink-mute">
+            {w}
+          </div>
+        ))}
+        {days.map((d) => {
+          const iso = toISODate(d);
+          const here = cards.filter((c) => c.plannedDate === iso);
+          const inMonth = d.getMonth() === cursor.getMonth();
+          const on = iso === day;
+          return (
+            <button
+              key={iso}
+              disabled={!inMonth}
+              onClick={() => setPicked(iso)}
+              className={cn(
+                "flex aspect-square flex-col items-center justify-center gap-1 rounded-xl text-sm transition active:scale-95",
+                !inMonth && "opacity-0",
+                on ? "bg-primary text-white shadow-blue" : iso === today ? "bg-primary-soft text-primary" : "bg-surface/80 text-ink",
+              )}
+            >
+              <span className="leading-none tabular-nums">{d.getDate()}</span>
+              <span className="flex h-1.5 gap-0.5">
+                {here.slice(0, 3).map((c) => (
+                  <span
+                    key={c.id}
+                    className={cn("h-1.5 w-1.5 rounded-full", on ? "bg-white" : STATUS_DOT[viewStatus(c, manager)])}
+                  />
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-4">
+        <h3 className="mb-1.5 px-1 text-sm font-medium text-ink">
+          {new Date(day + "T00:00:00").toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "short" })}
+        </h3>
+        {list.length === 0 ? (
+          <Empty>{t("plan.noLinesDay")}</Empty>
+        ) : (
+          <div className="space-y-2">
+            {list.map((c) => (
+              <PlanLineCard key={c.id} card={c} manager={manager} />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1114,6 +1337,7 @@ function DecisionButtons({
   disabled,
   size = "sm",
   onUndo,
+  wide,
 }: {
   onApprove: () => void;
   onEdit: () => void;
@@ -1121,11 +1345,13 @@ function DecisionButtons({
   disabled?: boolean;
   size?: "sm" | "md";
   onUndo?: () => void;
+  /** phone: two big equal buttons */
+  wide?: boolean;
 }) {
   const { t } = useT();
   return (
     <div className="space-y-1">
-      <div className="flex flex-wrap gap-1.5">
+      <div className={cn("flex flex-wrap gap-1.5", wide && "flex-nowrap gap-2 [&>button]:h-11 [&>button]:flex-1 [&>button]:text-sm")}>
         <Button
           variant="success"
           size={size}
@@ -1270,7 +1496,7 @@ function EditNoteCard({
 }
 
 /** Client: buttons only while she still has to decide; afterwards one result chip (Approved / Edit asked). */
-function ClientDecision({ card }: { card: ContentCard }) {
+function ClientDecision({ card, wide }: { card: ContentCard; wide?: boolean }) {
   const s = useDB();
   const { t } = useT();
   const toast = useContext(ToastCtx);
@@ -1310,6 +1536,7 @@ function ClientDecision({ card }: { card: ContentCard }) {
         <DecisionButtons
           disabled={busy}
           editing={writing}
+          wide={wide}
           onApprove={() => send("approved", "")}
           onEdit={() => {
             setNote(st === "changes" ? card.clientNote : "");
@@ -1466,11 +1693,12 @@ function ClientLineDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/20 p-4 backdrop-blur-[2px] sm:items-center"
+      className="animate-fade fixed inset-0 z-50 flex items-end justify-center overflow-y-auto overscroll-contain bg-ink/25 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div className="w-full max-w-lg" onClick={(e) => e.stopPropagation()}>
-        <Panel className="animate-rise space-y-4">
+        <Panel className="animate-dialog max-h-[92dvh] space-y-4 overflow-y-auto rounded-b-none pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:max-h-none sm:rounded-b-[24px] sm:pb-5">
+          <div className="mx-auto -mt-1 h-1.5 w-10 rounded-full bg-chip sm:hidden" />
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-medium text-ink">
@@ -1685,11 +1913,12 @@ function PlanLineDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/20 p-4 backdrop-blur-[2px] sm:items-center"
+      className="animate-fade fixed inset-0 z-50 flex items-end justify-center overflow-y-auto overscroll-contain bg-ink/25 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div className="w-full max-w-lg" onClick={(e) => e.stopPropagation()}>
-        <Panel className="animate-rise space-y-4">
+        <Panel className="animate-dialog max-h-[92dvh] space-y-4 overflow-y-auto rounded-b-none pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:max-h-none sm:rounded-b-[24px] sm:pb-5">
+          <div className="mx-auto -mt-1 h-1.5 w-10 rounded-full bg-chip sm:hidden" />
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-medium text-ink">
               {t(card ? "plan.editLine" : "plan.addLine")}

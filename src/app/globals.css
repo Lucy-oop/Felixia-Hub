@@ -40,6 +40,30 @@
 
 :root {
   color-scheme: light;
+  /* height of the phone bottom tab bar (0 on desktop) — sticky bars & toasts sit above it */
+  --dock: calc(4rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 64rem) {
+  :root {
+    --dock: 0px;
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+/* phones: no zoom-in when tapping a text box (iOS zooms below 16px) */
+@media (max-width: 63.99rem) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea {
+    font-size: 16px !important;
+  }
+}
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
 }
 
 body {
@@ -320,9 +344,6 @@ body {
 .dark ::selection {
   background: rgba(59, 130, 246, 0.4);
 }
-.dark * {
-  scrollbar-color: #3a3c43 transparent;
-}
 
 /* Myanmar & Japanese: native fonts first */
 html:lang(my) body {
@@ -348,9 +369,15 @@ html:lang(my) h3 {
   background: #bfdbfe;
 }
 
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #d1d5db transparent;
+/* in the base layer so utilities like [scrollbar-width:none] can still hide them */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #d1d5db transparent;
+  }
+  .dark * {
+    scrollbar-color: #3a3c43 transparent;
+  }
 }
 
 /* AI-style soft blue orb (welcome card / login) */
@@ -387,6 +414,22 @@ html:lang(my) h3 {
   50% { transform: translateY(-6px); }
 }
 .animate-float { animation: float 5s ease-in-out infinite; }
+/* phone bottom sheets */
+@keyframes sheet {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+.animate-sheet { animation: sheet 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-fade { animation: fade 0.2s ease-out both; }
+/* dialogs: slide up as a sheet on phones, rise in the middle on bigger screens */
+.animate-dialog { animation: sheet 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+@media (min-width: 40rem) {
+  .animate-dialog { animation: rise 0.3s ease-out both; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .animate-rise, .animate-slide-in, .animate-float { animation: none; }
+  .animate-rise, .animate-slide-in, .animate-float, .animate-sheet, .animate-fade, .animate-dialog { animation: none; }
 }

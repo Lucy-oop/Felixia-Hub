@@ -7,21 +7,19 @@ import {
   CalendarRange,
   ChartColumn,
   CircleCheckBig,
-  ClipboardPaste,
   Lightbulb,
   LayoutDashboard,
   LogOut,
-  Menu,
+  Ellipsis,
   Plus,
   Search,
   Sparkles,
   SquareKanban,
   Users,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useT, type TKey } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
@@ -31,6 +29,8 @@ import CardDrawer from "./CardDrawer";
 import Login from "./Login";
 import NewPostDialog from "./NewPostDialog";
 import TelegramConnect from "./TelegramConnect";
+import { PushMenuRow } from "./PushPrompt";
+import { setIconBadge } from "@/lib/push-client";
 import { Alert, Avatar, Button, IconButton, LangSwitcher, STAGE_STYLE, ThemeSegmented, ThemeToggle } from "./ui";
 
 type NavItem = { href: string; label: TKey; icon: LucideIcon; roles: Role[]; labelFor?: Partial<Record<Role, TKey>>; short?: TKey };
@@ -38,11 +38,11 @@ const ALL: Role[] = ["manager", "client"];
 
 /** Main pages → pill tabs in the top bar (like "Dashboard / Employees / Reports"). */
 const TABS: NavItem[] = [
-  { href: "/", label: "nav.today", icon: LayoutDashboard, roles: ALL },
-  { href: "/pipeline", label: "nav.pipeline", icon: SquareKanban, roles: ["manager"] },
-  { href: "/jobs", label: "nav.jobs", icon: Briefcase, roles: ALL },
-  { href: "/ideas", label: "nav.ideas", icon: Lightbulb, roles: ALL },
-  { href: "/confirm", label: "nav.confirm", icon: CircleCheckBig, roles: ALL },
+  { href: "/", label: "nav.today", short: "navs.today", icon: LayoutDashboard, roles: ALL },
+  { href: "/pipeline", label: "nav.pipeline", short: "navs.pipeline", icon: SquareKanban, roles: ["manager"] },
+  { href: "/jobs", label: "nav.jobs", short: "navs.jobs", icon: Briefcase, roles: ["manager"] },
+  { href: "/ideas", label: "nav.ideas", short: "navs.ideas", icon: Lightbulb, roles: ALL },
+  { href: "/confirm", label: "nav.confirm", short: "navs.confirm", icon: CircleCheckBig, roles: ALL },
 ];
 /** Secondary pages → round icons in the left rail. */
 const RAIL: (NavItem & { soon?: boolean })[] = [
@@ -81,14 +81,19 @@ function usePopover() {
   return { open, setOpen, ref };
 }
 
-const popCls = "animate-rise absolute top-12 right-0 z-50 w-80 rounded-2xl border border-line bg-surface p-2 shadow-float";
+const popCls = "animate-rise absolute top-12 right-0 z-50 w-[min(20rem,calc(100vw-1.5rem))] rounded-2xl border border-line bg-surface p-2 shadow-float";
+
+/** Bottom tab bar on phones/tablets: the 4 most-used pages per role, the rest under "More". */
+const DOCK: Record<Role, string[]> = {
+  client: ["/", "/plan", "/confirm", "/calendar"],
+  manager: ["/", "/pipeline", "/plan", "/confirm"],
+};
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const store = useStore();
   const { db, role, me, session, authReady, error, clearError, signOut } = store;
   const { t } = useT();
   const path = usePathname();
-  const router = useRouter();
   const [menu, setMenu] = useState(false);
   const [cardId, setCardId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -96,6 +101,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const search = usePopover();
   const bell = usePopover();
   const user = usePopover();
+  const clientBadge = role === "client" && db ? visibleCards(db.cards, role).filter((c) => c.review.status === "review" || c.plan.status === "sent").length : 0;
+  // number on the installed app icon (client only)
+  useEffect(() => {
+    if (role === "client") setIconBadge(clientBadge);
+  }, [role, clientBadge]);
+  // close the "More" sheet when the page changes
+  useEffect(() => setMenu(false), [path]);
 
   if (!authReady)
     return (
@@ -132,16 +144,18 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     { show: role === "manager" && newIdeas > 0, href: "/ideas", dot: "bg-primary", text: t("notif.ideas", { n: newIdeas }) },
     { show: role === "manager" && toTidy > 0, href: "/jobs", dot: "bg-violet-500", text: t("notif.tidy", { n: toTidy }) },
   ].filter((n) => n.show);
+  const all = [...tabs, ...rail];
+  const dock = DOCK[role === "client" ? "client" : "manager"].map((h) => all.find((n) => n.href === h)).filter((n): n is NavItem => !!n);
+  const dockBadge: Record<string, number> =
+    role === "client" ? { "/confirm": pending, "/plan": planWaiting } : { "/confirm": changes, "/plan": planChanges, "/pipeline": toPost };
+  const more = all.filter((n) => !dock.includes(n));
+  const current = all.find((n) => n.href === path);
   const results = q.trim() ? cards.filter((c) => c.title.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
 
   const quickAction =
     role === "manager" ? (
       <Button size="sm" variant="secondary" className="h-10 px-4" onClick={() => db && setCreating(true)}>
         <Plus className="h-4 w-4" /> {t("qa.newPost")}
-      </Button>
-    ) : role === "client" ? (
-      <Button size="sm" variant="secondary" className="h-10 px-4" onClick={() => router.push("/jobs?new=1")}>
-        <ClipboardPaste className="h-4 w-4" /> {t("qa.addJob")}
       </Button>
     ) : null;
 
@@ -203,11 +217,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             {/* top bar */}
-            <header className="sticky top-2 z-30 flex print:hidden items-center gap-2 rounded-[22px] border border-edge bg-card/90 p-2 shadow-card backdrop-blur sm:top-3 lg:top-5">
-              <IconButton className="lg:hidden" onClick={() => setMenu(true)} aria-label={t("nav.menu")}>
-                <Menu />
-              </IconButton>
-              <nav className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <header className="sticky top-[max(0.5rem,env(safe-area-inset-top))] z-30 flex print:hidden items-center gap-2 rounded-[22px] border border-edge bg-card/90 p-1.5 shadow-card backdrop-blur sm:top-3 sm:p-2 lg:top-5">
+              {/* phones: logo + page name (pages live in the bottom bar) */}
+              <Link href="/" aria-label="Felixia Hub" className="lg:hidden">
+                <Logo className="h-10 w-10 rounded-full" />
+              </Link>
+              <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink lg:hidden">{current ? t(current.labelFor?.[role] ?? current.label) : "Felixia Hub"}</span>
+              <nav className="hidden min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] lg:flex [&::-webkit-scrollbar]:hidden">
                 {tabs.map((n) => {
                   const active = path === n.href;
                   return (
@@ -220,19 +236,19 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                       )}
                     >
                       <n.icon className="h-4 w-4" />
-                      <span className={cn(!active && "hidden md:inline")}>{t(n.labelFor?.[role] ?? n.label)}</span>
+                      <span className={cn(!active && "hidden xl:inline")}>{t(n.labelFor?.[role] ?? n.label)}</span>
                     </Link>
                   );
                 })}
               </nav>
 
               {/* search */}
-              <div ref={search.ref} className="relative">
+              <div ref={search.ref} className="relative max-lg:order-1">
                 <IconButton onClick={() => search.setOpen(!search.open)} aria-label={t("nav.search")} className="bg-surface/60">
                   <Search />
                 </IconButton>
                 {search.open && (
-                  <div className={cn(popCls, "left-0 sm:right-auto")}>
+                  <div className={cn(popCls, "max-lg:right-0 lg:left-0 lg:right-auto")}>
                     <input autoFocus className="w-full rounded-xl bg-frame px-3 py-2 text-sm outline-none" placeholder={`${t("nav.search")}…`} value={q} onChange={(e) => setQ(e.target.value)} />
                     <ul className="mt-1">
                       {results.map((c) => {
@@ -260,17 +276,17 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 )}
               </div>
 
-              <div className="flex-1" />
+              <div className="hidden flex-1 lg:block" />
 
-              <div className="hidden sm:block">{quickAction}</div>
+              <div className="hidden lg:block">{quickAction}</div>
               {/* phones: language + theme live in the avatar menu */}
-              <div className="hidden items-center gap-2 md:flex">
+              <div className="hidden items-center gap-2 lg:flex">
                 <LangSwitcher />
                 <ThemeToggle />
               </div>
 
               {/* bell */}
-              <div ref={bell.ref} className="relative">
+              <div ref={bell.ref} className="relative max-lg:order-2">
                 <IconButton onClick={() => bell.setOpen(!bell.open)} className="border border-line bg-surface shadow-raised" aria-label={t("notif.title")}>
                   <Bell />
                   {bellCount > 0 && <span className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold text-white">{bellCount}</span>}
@@ -301,7 +317,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               </div>
 
               {/* user */}
-              <div ref={user.ref} className="relative">
+              <div ref={user.ref} className="relative max-lg:order-3">
                 <button onClick={() => user.setOpen(!user.open)} className="block rounded-full shadow-raised" aria-label={name}>
                   <Avatar name={name} className="h-10 w-10" />
                 </button>
@@ -314,13 +330,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                         <div className="text-xs text-ink-mute">{t(`role.${role}`)}</div>
                       </div>
                     </div>
-                    <div className="p-2 md:hidden">
+                    <div className="p-2 lg:hidden">
                       <LangSwitcher />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5">
                       <span className="text-xs text-ink-mute">{t("theme.title")}</span>
                       <ThemeSegmented />
                     </div>
+                    {role === "client" && <PushMenuRow />}
                     <TelegramConnect />
                     <button onClick={() => signOut()} className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-sm text-ink-soft hover:bg-frame hover:text-ink">
                       <LogOut className="h-4 w-4" /> {t("auth.signOut")}
@@ -330,45 +347,54 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               </div>
             </header>
 
-            {/* mobile sheet */}
+            {/* phones: "More" sheet (slides up from the bottom bar) */}
             {menu && (
-              <div className="fixed inset-0 z-40 lg:hidden">
-                <div className="absolute inset-0 bg-ink/25 backdrop-blur-sm" onClick={() => setMenu(false)} />
-                <aside className="animate-slide-in absolute inset-y-2 left-2 flex w-72 flex-col gap-1 rounded-[24px] bg-card p-3 shadow-float">
-                  <div className="mb-3 flex items-center justify-between">
-                    <Logo />
-                    <IconButton onClick={() => setMenu(false)} aria-label="Close">
-                      <X />
-                    </IconButton>
-                  </div>
-                  {[...tabs, ...rail].map((n) => {
-                    const soon = "soon" in n && n.soon === true;
-                    return (
+              <div className="fixed inset-0 z-50 lg:hidden">
+                <div className="animate-fade absolute inset-0 bg-ink/25 backdrop-blur-[2px]" onClick={() => setMenu(false)} />
+                <aside
+                  role="dialog"
+                  aria-label={t("nav.more")}
+                  className="animate-sheet absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-[28px] bg-card px-3 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-float"
+                >
+                  <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-chip" />
+                  <div className="grid grid-cols-3 gap-2">
+                    {more.map((n) => (
                       <Link
                         key={n.href}
-                        href={soon ? "#" : n.href}
-                        onClick={() => !soon && setMenu(false)}
+                        href={n.href}
+                        onClick={() => setMenu(false)}
                         className={cn(
-                          "flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm",
-                          path === n.href ? "border border-line bg-surface font-medium shadow-raised" : "text-ink-soft",
-                          soon && "pointer-events-none opacity-40",
+                          "flex flex-col items-center gap-1.5 rounded-2xl px-1 py-3 text-center text-xs transition active:scale-95",
+                          path === n.href ? "bg-surface font-medium text-ink shadow-raised ring-1 ring-line" : "bg-surface/60 text-ink-soft",
                         )}
                       >
-                        <n.icon className="h-4 w-4" />
-                        {t(n.labelFor?.[role] ?? n.label)}
-                        {soon && <span className="ml-auto text-[10px]">{t("nav.soon")}</span>}
+                        <span className="grid h-10 w-10 place-items-center rounded-full bg-frame">
+                          <n.icon className="h-[18px] w-[18px]" />
+                        </span>
+                        <span className="line-clamp-2 leading-tight">{t(n.labelFor?.[role] ?? n.label)}</span>
                       </Link>
-                    );
-                  })}
-                  <div className="mt-auto space-y-2 pt-3">
-                    {quickAction && <div className="sm:hidden">{quickAction}</div>}
-                    <LangSwitcher />
+                    ))}
+                  </div>
+                  {quickAction && <div className="mt-3 [&>button]:h-12 [&>button]:w-full [&>button]:text-sm">{quickAction}</div>}
+                  <div className="mt-3 space-y-1 rounded-2xl bg-surface p-2 ring-1 ring-line">
+                    <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+                      <span className="text-xs text-ink-mute">{t("lang.label")}</span>
+                      <LangSwitcher />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5">
+                      <span className="text-xs text-ink-mute">{t("theme.title")}</span>
+                      <ThemeSegmented />
+                    </div>
+                    {role === "client" && <PushMenuRow />}
+                    <button onClick={() => signOut()} className="flex w-full items-center gap-2 rounded-xl px-2 py-2.5 text-sm text-ink-soft hover:bg-frame hover:text-ink">
+                      <LogOut className="h-4 w-4" /> {t("auth.signOut")}
+                    </button>
                   </div>
                 </aside>
               </div>
             )}
 
-            <main className="min-w-0 flex-1 px-1 pb-6 sm:px-2">
+            <main className="min-w-0 flex-1 px-0.5 pb-[calc(var(--dock)+1.5rem)] sm:px-2 lg:pb-6">
               <div className="mb-3 space-y-3 empty:hidden">
                 {error && <Alert onClose={clearError}>⚠ {t(error)}</Alert>}
                 {db && !me && <Alert tone="amber">{t("err.noProfile")}</Alert>}
@@ -389,6 +415,43 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </main>
           </div>
         </div>
+
+        {/* phones/tablets: bottom tab bar */}
+        <nav
+          aria-label="Main"
+          className="frost fixed inset-x-0 bottom-0 z-40 border-t border-line/70 pb-[env(safe-area-inset-bottom)] print:hidden lg:hidden"
+        >
+          <div className="mx-auto grid h-16 max-w-xl grid-cols-5 px-1">
+            {dock.map((n) => {
+              const active = path === n.href;
+              const badge = dockBadge[n.href] ?? 0;
+              return (
+                <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined} className="group flex flex-col items-center justify-center gap-0.5 text-[10.5px] leading-tight">
+                  <span
+                    className={cn(
+                      "relative grid h-8 w-14 place-items-center rounded-full transition-all duration-200 group-active:scale-90",
+                      active ? "bg-primary-soft text-primary" : "text-ink-soft",
+                    )}
+                  >
+                    <n.icon className="h-[20px] w-[20px]" strokeWidth={active ? 2.2 : 1.8} />
+                    {badge > 0 && (
+                      <span className="absolute -top-1 right-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold text-white ring-2 ring-card">
+                        {badge > 99 ? "99+" : badge}
+                      </span>
+                    )}
+                  </span>
+                  <span className={cn("line-clamp-1 max-w-full px-0.5", active ? "font-medium text-ink" : "text-ink-soft")}>{t(n.href === "/plan" ? "navd.plan" : (n.short ?? n.labelFor?.[role] ?? n.label))}</span>
+                </Link>
+              );
+            })}
+            <button onClick={() => setMenu(true)} aria-expanded={menu} className="group flex flex-col items-center justify-center gap-0.5 text-[10.5px] leading-tight">
+              <span className={cn("grid h-8 w-14 place-items-center rounded-full transition-all group-active:scale-90", menu || more.some((n) => n.href === path) ? "bg-primary-soft text-primary" : "text-ink-soft")}>
+                <Ellipsis className="h-[20px] w-[20px]" />
+              </span>
+              <span className="text-ink-soft">{t("nav.more")}</span>
+            </button>
+          </div>
+        </nav>
 
         {db && cardId && <CardDrawer key={cardId} id={cardId} onClose={() => setCardId(null)} />}
         {db && creating && (

@@ -3,6 +3,7 @@
 import { isVideo } from "@/components/PostPreview";
 import { ArrowUpRight, Briefcase, CalendarDays, ChevronLeft, ChevronRight, Clock, Eye, Lightbulb, Plus, Send } from "lucide-react";
 import IdeaForm from "@/components/IdeaForm";
+import { PushCard } from "@/components/PushPrompt";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -37,7 +38,7 @@ export default function Home() {
   const timeline = (
     <Panel className="animate-rise">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className={cn("leading-tight font-medium tracking-tight", role === "client" ? "text-xl" : "text-[28px]")}>{t("tl.title")}</h1>
+        <h1 className={cn("leading-tight font-medium tracking-tight", role === "client" ? "text-xl" : "text-[22px] sm:text-[28px]")}>{t("tl.title")}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center rounded-full border border-line bg-surface shadow-raised">
             <button className="grid h-9 w-9 place-items-center rounded-full text-ink-soft hover:text-ink" onClick={() => setWeekStart(addDays(weekStart, -7))} aria-label="Previous week">
@@ -65,6 +66,7 @@ export default function Home() {
   if (role === "client")
     return (
       <div className="space-y-3">
+        <PushCard />
         {planWaiting > 0 && (
           <Link
             href="/plan"
@@ -77,7 +79,7 @@ export default function Home() {
               <span className="block text-[15px] font-medium text-ink">{t("home.planWaiting", { n: planWaiting })}</span>
               <span className="block text-sm text-ink-soft">{t("home.planWaitingSub")}</span>
             </span>
-            <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-ink px-5 text-sm font-medium text-white">
+            <span className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-ink px-5 text-sm font-medium text-white sm:w-auto">
               {t("home.openPlan")} <ArrowUpRight className="h-4 w-4" />
             </span>
           </Link>

@@ -33,21 +33,31 @@ export default function ConfirmPage() {
     <div className="mx-auto max-w-5xl">
       <PageHeader title={t("cf.title")} sub={t("cf.sub")} />
 
-      <div className="animate-rise mb-4 flex gap-1.5 overflow-x-auto rounded-full bg-chip/70 p-1 [scrollbar-width:none] sm:inline-flex [&::-webkit-scrollbar]:hidden">
-        {tabs.map((x) => (
-          <button
-            key={x}
-            onClick={() => setTab(x)}
-            className={cn(
-              "flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-all",
-              tab === x ? "bg-surface text-ink shadow-raised" : "text-ink-soft hover:text-ink",
-            )}
-          >
-            <span className={cn("h-2 w-2 rounded-full", TAB_DOT[x])} />
-            {t(`cf.tab.${x}`)}
-            <span className="rounded-full bg-chip px-2 py-0.5 text-xs">{byTab(x).length}</span>
-          </button>
-        ))}
+      {/* phones: 4 equal boxes (nothing cut off); bigger screens: one pill row */}
+      <div role="tablist" className="animate-rise mb-4 grid grid-cols-4 gap-1 rounded-[20px] bg-chip/70 p-1 sm:inline-flex sm:gap-1.5 sm:rounded-full">
+        {tabs.map((x) => {
+          const n = byTab(x).length;
+          const on = tab === x;
+          return (
+            <button
+              key={x}
+              role="tab"
+              aria-selected={on}
+              onClick={() => setTab(x)}
+              className={cn(
+                "flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-center text-[11px] leading-tight font-medium transition-all active:scale-95 sm:flex-row sm:gap-2 sm:rounded-full sm:px-4 sm:text-sm",
+                on ? "bg-surface text-ink shadow-raised" : "text-ink-soft hover:text-ink",
+              )}
+            >
+              <span className="flex items-center gap-1.5">
+                <span className={cn("h-2 w-2 shrink-0 rounded-full", TAB_DOT[x])} />
+                <span className="text-base font-semibold tabular-nums sm:hidden">{n}</span>
+              </span>
+              <span className="line-clamp-2 w-full sm:w-auto">{t(`cf.tab.${x}`)}</span>
+              <span className="hidden rounded-full bg-chip px-2 py-0.5 text-xs sm:inline">{n}</span>
+            </button>
+          );
+        })}
       </div>
 
       {tab === "review" && can.reviewPosts(role) && list.length > 0 && (
@@ -89,6 +99,7 @@ function PostReview({ card, tab, index, total }: { card: ContentCard; tab: Tab; 
   const [tried, setTried] = useState(false);
   const client = can.reviewPosts(s.role);
   const root = useRef<HTMLElement>(null);
+  const decideBox = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<{ decision: "approved" | "changes"; note: string } | null>(null);
   const decideRef = useRef(s.clientDecide);
@@ -122,6 +133,9 @@ function PostReview({ card, tab, index, total }: { card: ContentCard; tab: Tab; 
     pending.current = { decision, note: text };
     setMode({ kind: "pending", decision, note: text });
     timer.current = setTimeout(commit, UNDO_MS);
+    // phones: show the "Sent ✓ · Undo" box (it's below the post)
+    if (window.matchMedia("(max-width: 1023.98px)").matches)
+      setTimeout(() => root.current?.querySelector("[role=status]")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
   };
   const undo = () => {
     if (timer.current) clearTimeout(timer.current);
@@ -173,7 +187,7 @@ function PostReview({ card, tab, index, total }: { card: ContentCard; tab: Tab; 
 
             {/* ---- client: step 1, decide ---- */}
             {client && tab === "review" && mode.kind === "idle" && (
-              <div className="space-y-2.5 rounded-2xl bg-surface p-4 ring-1 ring-line">
+              <div className="hidden space-y-2.5 rounded-2xl bg-surface p-4 ring-1 ring-line lg:block">
                 <p className="text-[15px] font-medium text-ink">{t("cf.ready")}</p>
                 <Button variant="success" className="h-12 w-full text-[15px]" onClick={() => start("approved")}>
                   <Check className="h-5 w-5" /> {t("cf.yesApprove")}
@@ -186,7 +200,7 @@ function PostReview({ card, tab, index, total }: { card: ContentCard; tab: Tab; 
 
             {/* ---- client: step 2, what to change ---- */}
             {client && tab === "review" && mode.kind === "form" && (
-              <div className="animate-rise space-y-3 rounded-2xl bg-surface p-4 ring-1 ring-rose-200">
+              <div ref={decideBox} className="animate-rise scroll-mt-24 space-y-3 rounded-2xl bg-surface p-4 ring-1 ring-rose-200">
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-[15px] font-medium text-ink">{t("cf.whatChange")}</p>
                   <button onClick={() => setMode({ kind: "idle" })} className="grid h-7 w-7 place-items-center rounded-full text-ink-mute hover:bg-frame" aria-label={t("cf.cancel")}>
@@ -302,6 +316,25 @@ function PostReview({ card, tab, index, total }: { card: ContentCard; tab: Tab; 
           </div>
         </section>
       </Panel>
+
+      {/* phones: decision always in reach while scrolling this post */}
+      {client && tab === "review" && mode.kind === "idle" && (
+        <div className="frost sticky bottom-[calc(var(--dock)+0.75rem)] z-20 mt-3 flex items-center gap-2 rounded-[22px] p-2 shadow-float ring-1 ring-line lg:hidden">
+          <Button variant="success" className="h-12 flex-1 text-[15px]" onClick={() => start("approved")}>
+            <Check className="h-5 w-5" /> {t("cf.yesApprove")}
+          </Button>
+          <Button
+            variant="danger"
+            className="h-12 flex-1 border-rose-200 text-[15px]"
+            onClick={() => {
+              setMode({ kind: "form" });
+              setTimeout(() => decideBox.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+            }}
+          >
+            <PenLine className="h-4 w-4" /> {t("cf.needsChanges")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

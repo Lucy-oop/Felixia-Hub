@@ -1,6 +1,8 @@
 /** Phase 2 (client features) strings — merged into the dictionaries in i18n.tsx. */
+import { mEn, mJa, mMy } from "./i18n-m";
 
 export const p2en = {
+  ...mEn,
   "nav.ideas": "Ideas Inbox",
   "navs.inquiries": "Inquiries",
   "navs.references": "Moodboard",
@@ -611,6 +613,7 @@ export const p2en = {
 export type P2Key = keyof typeof p2en;
 
 export const p2ja: Record<P2Key, string> = {
+  ...mJa,
   "nav.ideas": "アイデア受付",
   "navs.inquiries": "問い合わせ",
   "navs.references": "ムードボード",
@@ -1219,6 +1222,7 @@ export const p2ja: Record<P2Key, string> = {
 };
 
 export const p2my: Record<P2Key, string> = {
+  ...mMy,
   "nav.ideas": "အိုင်ဒီယာ ပို့ရန်",
   "navs.inquiries": "စုံစမ်းမှု",
   "navs.references": "နမူနာ",

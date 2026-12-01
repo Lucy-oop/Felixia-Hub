@@ -62,7 +62,7 @@ export default function PipelinePage() {
         </div>
       )}
 
-      <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2">
+      <div className="-mx-1 flex snap-x snap-mandatory scroll-px-1 gap-3 overflow-x-auto overscroll-x-contain px-1 pb-2">
         {stages.map((st) => {
           const list = cards.filter((c) => c.stage === st);
           const S = STAGE_STYLE[st];
@@ -83,7 +83,7 @@ export default function PipelinePage() {
                 setError(r.ok ? "" : r.error);
               }}
               className={cn(
-                "flex w-[272px] shrink-0 snap-start flex-col rounded-[20px] bg-chip/45 p-2 transition",
+                "flex w-[min(272px,82vw)] shrink-0 snap-start flex-col rounded-[20px] bg-chip/45 p-2 transition",
                 over === st && "bg-primary-soft/70 ring-2 ring-primary/50",
                 !all && "w-full",
               )}

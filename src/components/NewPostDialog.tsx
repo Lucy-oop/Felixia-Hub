@@ -23,10 +23,10 @@ export default function NewPostDialog({
   const [time, setTime] = useState("19:00");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/20 p-4 backdrop-blur-[2px] sm:items-center" onClick={onClose}>
+    <div className="animate-fade fixed inset-0 z-50 flex items-end justify-center overflow-y-auto overscroll-contain bg-ink/25 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={onClose}>
       <form
         onClick={(e) => e.stopPropagation()}
-        className="animate-rise w-full max-w-lg space-y-4 rounded-[28px] border border-edge bg-frame p-6 shadow-float"
+        className="animate-dialog max-h-[92dvh] w-full max-w-lg space-y-4 overflow-y-auto rounded-t-[28px] border border-edge bg-frame p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-float sm:max-h-none sm:rounded-[28px] sm:p-6"
         onSubmit={(e) => {
           e.preventDefault();
           onCreate({ title: title.trim() || t("np.untitled"), placements, plannedDate: date, plannedTime: time });

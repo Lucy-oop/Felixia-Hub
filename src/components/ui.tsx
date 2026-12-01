@@ -81,7 +81,7 @@ export const pillSelectCls =
 
 /* ---------- Surfaces ---------- */
 export function Panel({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <section className={cn("rounded-[24px] border border-edge bg-card p-5 shadow-card", className)}>{children}</section>;
+  return <section className={cn("rounded-[24px] border border-edge bg-card p-4 shadow-card sm:p-5", className)}>{children}</section>;
 }
 
 export function PanelHeader({ title, children, count }: { title: string; children?: React.ReactNode; count?: number }) {
@@ -98,9 +98,9 @@ export function PanelHeader({ title, children, count }: { title: string; childre
 
 export function PageHeader({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) {
   return (
-    <div className="animate-rise mb-5 flex flex-wrap items-end justify-between gap-4">
+    <div className="animate-rise mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-5 sm:gap-4">
       <div>
-        <h1 className="text-[28px] leading-tight font-medium tracking-tight text-ink">{title}</h1>
+        <h1 className="text-[22px] leading-tight font-medium tracking-tight text-ink sm:text-[28px]">{title}</h1>
         {sub && <p className="mt-1 max-w-2xl text-sm text-ink-soft">{sub}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
