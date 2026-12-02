@@ -62,7 +62,7 @@ export default function IdeaForm({ compact = false, title }: { compact?: boolean
   };
 
   return (
-    <Panel className={cn("animate-rise", compact && "flex flex-col")}>
+    <Panel className={cn("animate-rise w-full min-w-0", compact && "flex flex-col")}>
       {title && (
         <PanelHeader title={title}>
           <span className="grid h-9 w-9 place-items-center rounded-full bg-primary-soft text-primary">
@@ -106,16 +106,18 @@ export default function IdeaForm({ compact = false, title }: { compact?: boolean
         <span className="grid h-11 w-11 place-items-center rounded-full bg-surface text-primary shadow-raised">
           <ImagePlus className="h-5 w-5" />
         </span>
-        <span className="text-sm font-medium text-ink">{t("ideas.drop")}</span>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm shadow-raised">
+        {/* phones/touch: no drag-drop or Ctrl+V, just "tap" */}
+        <span className="text-sm font-medium text-ink md:hidden">{t("ideas.tapUpload")}</span>
+        <span className="hidden text-sm font-medium text-ink md:block">{t("ideas.drop")}</span>
+        <span className="hidden items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm shadow-raised md:inline-flex">
           <Upload className="h-4 w-4" /> {t("ideas.choose")}
         </span>
-        <span className="text-xs text-ink-mute">{t("ideas.pasteHint")}</span>
+        <span className="hidden text-xs text-ink-mute md:block">{t("ideas.pasteHint")}</span>
         <input ref={input} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => (add(e.target.files), (e.target.value = ""))} />
       </div>
 
       {files.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex min-w-0 flex-wrap gap-2">
           {files.map((f, i) => (
             <div key={i} className="relative">
               {f.type.startsWith("video/") ? (
@@ -137,18 +139,18 @@ export default function IdeaForm({ compact = false, title }: { compact?: boolean
       )}
 
       {/* links */}
-      <div className="mt-3 flex gap-2">
-        <div className="relative flex-1">
+      <div className="mt-3 flex w-full min-w-0 gap-2">
+        <div className="relative min-w-0 flex-1">
           <Link2 className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-mute" />
           <input
-            className={inputCls + " pl-9"}
+            className={inputCls + " w-full min-w-0 pl-9"}
             placeholder={t("ideas.linkPh")}
             value={link}
             onChange={(e) => setLink(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addLink())}
           />
         </div>
-        <Button variant="secondary" onClick={addLink} disabled={!link.trim()}>
+        <Button variant="secondary" className="shrink-0" onClick={addLink} disabled={!link.trim()}>
           {t("ideas.addLink")}
         </Button>
       </div>

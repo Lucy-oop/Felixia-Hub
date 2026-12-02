@@ -199,8 +199,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <UICtx.Provider value={{ openCard: setCardId, newPost: () => setCreating(true) }}>
-      <div className="min-h-screen p-0 sm:p-3 lg:p-5">
-        <div className="flex min-h-[calc(100vh-2.5rem)] gap-3 rounded-none border-edge bg-frame p-2.5 print:bg-white print:p-0 print:shadow-none sm:rounded-[30px] sm:border sm:p-3 sm:shadow-card">
+      <div className="min-h-screen w-full max-w-full overflow-x-clip p-0 sm:p-3 lg:p-5">
+        <div className="flex min-h-[calc(100vh-2.5rem)] w-full min-w-0 gap-3 rounded-none border-edge bg-frame p-2.5 print:bg-white print:p-0 print:shadow-none sm:rounded-[30px] sm:border sm:p-3 sm:shadow-card">
           {/* left rail */}
           <aside className="sticky top-5 z-40 hidden print:!hidden h-[calc(100vh-4.25rem)] w-[84px] shrink-0 flex-col items-center gap-2 rounded-[22px] border border-edge bg-card py-3 shadow-card lg:flex">
             <Link href="/" aria-label="Felixia Hub">
@@ -215,7 +215,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </button>
           </aside>
 
-          <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <div className="flex w-full min-w-0 flex-1 flex-col gap-3">
             {/* top bar */}
             <header className="sticky top-[max(0.5rem,env(safe-area-inset-top))] z-30 flex print:hidden items-center gap-2 rounded-[22px] border border-edge bg-card/90 p-1.5 shadow-card backdrop-blur sm:top-3 sm:p-2 lg:top-5">
               {/* phones: logo + page name (pages live in the bottom bar) */}
@@ -394,7 +394,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               </div>
             )}
 
-            <main className="min-w-0 flex-1 px-0.5 pb-[calc(var(--dock)+1.5rem)] sm:px-2 lg:pb-6">
+            <main className="w-full max-w-full min-w-0 flex-1 px-0.5 pb-[calc(var(--dock)+1.5rem)] sm:px-2 lg:pb-6">
               <div className="mb-3 space-y-3 empty:hidden">
                 {error && <Alert onClose={clearError}>⚠ {t(error)}</Alert>}
                 {db && !me && <Alert tone="amber">{t("err.noProfile")}</Alert>}

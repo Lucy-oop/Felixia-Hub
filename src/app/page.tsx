@@ -36,11 +36,11 @@ export default function Home() {
   const weekLabel = `${weekStart.toLocaleDateString(locale, { day: "numeric", month: "short" })} – ${addDays(weekStart, 6).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}`;
 
   const timeline = (
-    <Panel className="animate-rise">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <Panel className="animate-rise w-full min-w-0">
+      <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-3">
         <h1 className={cn("leading-tight font-medium tracking-tight", role === "client" ? "text-xl" : "text-[22px] sm:text-[28px]")}>{t("tl.title")}</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center rounded-full border border-line bg-surface shadow-raised">
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+          <div className="flex max-w-full min-w-0 items-center rounded-full border border-line bg-surface shadow-raised">
             <button className="grid h-9 w-9 place-items-center rounded-full text-ink-soft hover:text-ink" onClick={() => setWeekStart(addDays(weekStart, -7))} aria-label="Previous week">
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -65,27 +65,27 @@ export default function Home() {
 
   if (role === "client")
     return (
-      <div className="space-y-3">
+      <div className="w-full max-w-full min-w-0 space-y-3 overflow-x-hidden">
         <PushCard />
         {planWaiting > 0 && (
           <Link
             href="/plan"
-            className="animate-rise flex flex-wrap items-center gap-3 rounded-[24px] border border-yellow-200 bg-gradient-to-r from-yellow-100 to-yellow-50 p-4 shadow-card transition hover:-translate-y-0.5"
+            className="animate-rise flex w-full min-w-0 flex-wrap items-center gap-3 rounded-[24px] border border-yellow-200 bg-gradient-to-r from-yellow-100 to-yellow-50 p-4 shadow-card transition hover:-translate-y-0.5"
           >
-            <span className="grid h-11 w-11 place-items-center rounded-full bg-yellow-400 text-amber-950">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-yellow-400 text-amber-950">
               <CalendarDays className="h-5 w-5" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-medium text-ink">{t("home.planWaiting", { n: planWaiting })}</span>
-              <span className="block text-sm text-ink-soft">{t("home.planWaitingSub")}</span>
+              <span className="block text-[15px] font-medium break-words text-ink">{t("home.planWaiting", { n: planWaiting })}</span>
+              <span className="block text-sm break-words text-ink-soft">{t("home.planWaitingSub")}</span>
             </span>
             <span className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-ink px-5 text-sm font-medium text-white sm:w-auto">
               {t("home.openPlan")} <ArrowUpRight className="h-4 w-4" />
             </span>
           </Link>
         )}
-        <div className="grid gap-3 lg:grid-cols-3">
-          <Panel className="animate-rise flex flex-col">
+        <div className="grid w-full min-w-0 grid-cols-1 gap-3 lg:grid-cols-3 [&>*]:min-w-0">
+          <Panel className="animate-rise flex min-w-0 flex-col">
             <PanelHeader title={t("home.toCheck")} count={pending.length} />
             {pending.length === 0 ? (
               <Empty>{t("empty.nothingApprove")}</Empty>
@@ -102,14 +102,14 @@ export default function Home() {
             )}
           </Panel>
           <IdeaForm compact title={t("ideas.title")} />
-          <Panel className="animate-rise">
+          <Panel className="animate-rise min-w-0">
             <PanelHeader title={t("up.title")}>
               <ViewAll href="/calendar" />
             </PanelHeader>
             {upcoming.length === 0 ? (
               <Empty>{t("empty.noUpcoming")}</Empty>
             ) : (
-              <div className="space-y-2.5">
+              <div className="min-w-0 space-y-2.5">
                 {upcoming.map((c, i) => (
                   <Upcoming key={c.id} card={c} highlight={i === 0} />
                 ))}
@@ -126,7 +126,7 @@ export default function Home() {
       {/* timeline — like "Planned Absences" */}
       {timeline}
 
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div className="grid w-full min-w-0 grid-cols-1 gap-3 lg:grid-cols-3 [&>*]:min-w-0">
         {/* upcoming — like "Future Events" */}
         <Panel className="animate-rise">
           <PanelHeader title={t("up.title")}>
@@ -178,14 +178,14 @@ function Upcoming({ card, highlight }: { card: ContentCard; highlight: boolean }
     <button
       onClick={() => openCard(card.id)}
       className={cn(
-        "w-full rounded-2xl p-3.5 text-left transition hover:-translate-y-0.5",
+        "block w-full max-w-full min-w-0 rounded-2xl p-3.5 text-left transition hover:-translate-y-0.5",
         highlight ? "bg-gradient-to-br from-yellow-300 to-yellow-200 shadow-[0_12px_24px_-14px_rgba(202,138,4,0.8)]" : "border border-edge bg-surface shadow-card",
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-medium">{card.title}</div>
-          <div className={cn("truncate text-xs", highlight ? "text-amber-900/70" : "text-ink-mute")}>
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-2 gap-y-1.5">
+        <div className="min-w-0 flex-1 basis-40">
+          <div className="text-sm font-medium break-words whitespace-normal [overflow-wrap:anywhere]">{card.title}</div>
+          <div className={cn("text-xs break-words whitespace-normal", highlight ? "text-amber-900/70" : "text-ink-mute")}>
             {placementsOf(card).map((p) => t(`pl.${p}`)).join(" · ")} · {t(`stage.${card.stage}`)}
           </div>
         </div>
@@ -193,7 +193,7 @@ function Upcoming({ card, highlight }: { card: ContentCard; highlight: boolean }
           {when}
         </StatusPill>
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">
+      <div className="mt-3 flex min-w-0 flex-wrap gap-1.5">
         <GrayChip icon={Clock} className={highlight ? "bg-surface/45" : ""}>
           {card.plannedTime || "—"}
         </GrayChip>
@@ -211,7 +211,7 @@ function MiniGrid({ cards, empty }: { cards: ContentCard[]; empty: string }) {
   const { openCard } = useUI();
   if (!cards.length) return <Empty>{empty}</Empty>;
   return (
-    <div className="grid grid-cols-2 gap-2.5">
+    <div className="grid min-w-0 grid-cols-2 gap-2.5 [&>*]:min-w-0">
       {cards.slice(0, 4).map((c) => {
         const S = STAGE_STYLE[c.stage];
         return (
@@ -231,7 +231,7 @@ function MiniGrid({ cards, empty }: { cards: ContentCard[]; empty: string }) {
                 <S.icon className="h-4 w-4" />
               </span>
             )}
-            <div className="mt-2 line-clamp-2 text-sm leading-tight font-medium">{c.title}</div>
+            <div className="mt-2 line-clamp-2 w-full text-sm leading-tight font-medium break-words [overflow-wrap:anywhere]">{c.title}</div>
             <div className="mt-0.5 text-xs text-ink-mute">{t(`stage.${c.stage}`)}</div>
             {confirmTab(c) && (
               <StatusPill color={REVIEW_DOT[confirmTab(c)!]} className="mt-2 ring-1 ring-line">

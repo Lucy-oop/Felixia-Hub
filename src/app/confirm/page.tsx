@@ -154,7 +154,7 @@ function PostReview({ card, tab, index, total }: { card: ContentCard; tab: Tab; 
   };
 
   return (
-    <div data-post className="scroll-mt-28">
+    <div data-post className={cn("scroll-mt-28", client && tab === "review" && mode.kind === "idle" && "pb-24 lg:pb-0")}>
       <Panel
         className={cn(
           "animate-rise transition-colors",
@@ -319,7 +319,7 @@ function PostReview({ card, tab, index, total }: { card: ContentCard; tab: Tab; 
 
       {/* phones: decision always in reach while scrolling this post */}
       {client && tab === "review" && mode.kind === "idle" && (
-        <div className="frost sticky bottom-[calc(var(--dock)+0.75rem)] z-20 mt-3 flex items-center gap-2 rounded-[22px] p-2 shadow-float ring-1 ring-line lg:hidden">
+        <div className="fixed inset-x-0 bottom-[var(--dock)] z-30 flex items-center gap-2 border-t border-line/70 bg-card/95 px-3 py-2.5 backdrop-blur-xl backdrop-saturate-150 lg:hidden">
           <Button variant="success" className="h-12 flex-1 text-[15px]" onClick={() => start("approved")}>
             <Check className="h-5 w-5" /> {t("cf.yesApprove")}
           </Button>

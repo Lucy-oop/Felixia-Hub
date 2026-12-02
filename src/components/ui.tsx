@@ -86,8 +86,8 @@ export function Panel({ children, className }: { children: React.ReactNode; clas
 
 export function PanelHeader({ title, children, count }: { title: string; children?: React.ReactNode; count?: number }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <h2 className="flex shrink-0 items-center gap-2 text-xl font-medium tracking-tight text-ink">
+    <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-3">
+      <h2 className="flex min-w-0 items-center gap-2 text-xl break-words font-medium tracking-tight text-ink">
         {title}
         {count !== undefined && <span className="rounded-full bg-chip px-2 py-0.5 text-xs font-medium text-ink-soft">{count}</span>}
       </h2>

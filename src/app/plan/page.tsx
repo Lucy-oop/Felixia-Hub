@@ -180,6 +180,8 @@ export default function PlanPage() {
   );
   const drafts = monthLines.filter((c) => c.plan.status === "draft").length;
   const waiting = monthLines.filter((c) => c.plan.status === "sent").length;
+  // bottom action bar shown? (pages need extra bottom room so it never covers the last card)
+  const barOn = manager ? drafts > 0 || waiting > 0 : waiting > 0;
   const toFix = manager
     ? db.cards
         .filter((c) => c.plan.status === "changes" && !planLocked(c))
@@ -270,7 +272,7 @@ export default function PlanPage() {
     <EditCtx.Provider value={setEditing}>
       <ReviewCtx.Provider value={setReviewing}>
         <ToastCtx.Provider value={showToast}>
-          <div className="space-y-3 pb-24">
+          <div className={cn("w-full min-w-0 space-y-3", barOn ? "pb-36 lg:pb-24" : "pb-24")}>
             <Panel className="animate-rise">
               {/* header — like the original calendar */}
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -530,8 +532,10 @@ export default function PlanPage() {
             </EditCtx.Provider>
 
             {/* one bottom action bar — same look for both roles */}
-            {(manager ? drafts > 0 || waiting > 0 : waiting > 0) && (
-              <div className="frost sticky bottom-[calc(var(--dock)+0.75rem)] z-20 flex items-center gap-2 rounded-[22px] p-2 pl-3.5 shadow-float ring-1 ring-line sm:p-2.5 sm:pl-4 lg:bottom-4">
+            {barOn && (
+              /* phones: docked flush on top of the tab bar (solid, full width — nothing peeks through);
+                 desktop: floating pill at the bottom of the page */
+              <div className="fixed inset-x-0 bottom-[var(--dock)] z-30 flex items-center gap-2 border-t border-line/70 bg-card/95 px-3 py-2.5 backdrop-blur-xl backdrop-saturate-150 lg:sticky lg:bottom-4 lg:rounded-[22px] lg:border-t-0 lg:p-2.5 lg:pl-4 lg:shadow-float lg:ring-1 lg:ring-line">
                 <span className={cn("min-w-0 flex-1 items-center gap-2 text-xs text-ink sm:flex sm:text-sm", manager ? "flex" : "hidden")}>
                   <span
                     className={cn(
@@ -596,7 +600,10 @@ export default function PlanPage() {
             {toast && (
               <div
                 role="status"
-                className="animate-rise fixed bottom-[calc(var(--dock)+1rem)] left-1/2 z-[60] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm whitespace-nowrap text-white shadow-float lg:bottom-6"
+                className={cn(
+                  "animate-rise fixed left-1/2 z-[60] max-w-[calc(100vw-2rem)] -translate-x-1/2 truncate rounded-full bg-ink px-4 py-2 text-sm whitespace-nowrap text-white shadow-float lg:bottom-6",
+                  barOn ? "bottom-[calc(var(--dock)+5rem)]" : "bottom-[calc(var(--dock)+1rem)]",
+                )}
               >
                 <span className="inline-flex items-center gap-1.5">
                   <Check className="h-4 w-4 text-green-400" /> {toast}

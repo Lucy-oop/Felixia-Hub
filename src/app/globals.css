@@ -66,6 +66,14 @@ a,
   touch-action: manipulation;
 }
 
+/* never let one wide element make phones zoom out (clip keeps position: sticky working) */
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
 body {
   min-height: 100vh;
   color: var(--color-ink);
