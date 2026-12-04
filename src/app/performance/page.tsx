@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Eye, Heart, MessageCircle, Newspaper, Printer, Save, ThumbsUp, Users, type LucideIcon } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Eye, Heart, ImageIcon, MessageCircle, Newspaper, Printer, Save, ThumbsUp, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
+import { isVideo } from "@/components/PostPreview";
 import { Button, CategoryChip, Empty, inputCls, PageHeader, Panel, PanelHeader, PlatformMark, Segmented } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { useDB } from "@/lib/store";
@@ -286,6 +287,12 @@ function PostRow({ card, platforms, edit }: { card: ContentCard; platforms: Plat
   const { t, locale } = useT();
   const [vals, setVals] = useState<Draft>(() => toDraft(card.stats, platforms));
   const [state, setState] = useState<"" | "saving" | "saved" | "fail">("");
+  // show the post the way people see it: its picture and the opening line of the caption (not the plan headline)
+  const opening = (card.caption || card.tiktokCaption || card.title).split("\n").find((l) => l.trim())?.trim() ?? "";
+  const thumb = card.graphicSrc || card.tiktokSrc;
+  const stored = card.graphicSrc ? card.graphicUrl : card.tiktokMediaUrl;
+  const video = !!thumb && isVideo(stored);
+  const image = !!thumb && !video && (/\.(png|jpe?g|gif|webp|avif)(\?|$)/i.test(thumb) || stored.startsWith("sb:"));
   const dirty = JSON.stringify(vals) !== JSON.stringify(toDraft(card.stats, platforms));
 
   const save = async () => {
@@ -311,11 +318,23 @@ function PostRow({ card, platforms, edit }: { card: ContentCard; platforms: Plat
           if (dirty) save();
         }}
       >
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-ink">{card.title || "—"}</div>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-mute">
-            <span>{fmtDate(card.plannedDate, locale)}</span>
-            <CategoryChip category={card.category} />
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          {video ? (
+            <video src={thumb} muted playsInline preload="metadata" className="h-16 w-16 shrink-0 rounded-xl bg-black object-cover ring-1 ring-line" />
+          ) : image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={thumb} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-line" />
+          ) : (
+            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-chip/60 text-ink-mute">
+              <ImageIcon className="h-5 w-5" />
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="line-clamp-2 text-sm font-medium text-ink">{opening || "—"}</div>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-mute">
+              <span>{fmtDate(card.plannedDate, locale)}</span>
+              <CategoryChip category={card.category} />
+            </div>
           </div>
         </div>
         <div className="flex flex-col gap-2.5 md:flex-row md:gap-4">
