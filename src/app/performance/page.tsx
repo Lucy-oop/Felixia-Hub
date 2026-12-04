@@ -1,17 +1,25 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Eye, Heart, ImagePlus, MousePointerClick, Printer, Save, Sparkles, Trash, UserPlus, type LucideIcon } from "lucide-react";
-import { useRef, useState } from "react";
-import { Alert, Button, Empty, Field, inputCls, PageHeader, Panel, PanelHeader, PlatformMark, Segmented } from "@/components/ui";
+import { ArrowDownRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Eye, Heart, MessageCircle, Newspaper, Printer, Save, ThumbsUp, Users, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { Button, CategoryChip, Empty, inputCls, PageHeader, Panel, PanelHeader, PlatformMark, Segmented } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { useDB } from "@/lib/store";
-import { METRICS, type MetricKey, type Platform, type WeeklyMetric } from "@/lib/types";
-import { addDays, can, cn, fmtDate, mondayOf, toISODate } from "@/lib/utils";
+import { STAT_FIELDS, type ContentCard, type Platform, type PostStats, type StatKey } from "@/lib/types";
+import { addDays, can, cn, fmtDate, mondayOf, platformsOf, toISODate } from "@/lib/utils";
 
 type Mode = "week" | "month";
 type Pf = "all" | Platform;
 
-const ICON: Record<MetricKey, LucideIcon> = { reach: Eye, engagement: Heart, newFollowers: UserPlus, linkClicks: MousePointerClick };
+const ICON: Record<StatKey, LucideIcon> = { interactions: Heart, views: Eye, viewers: Users, likes: ThumbsUp, comments: MessageCircle };
+/** Tiles per platform filter. "All" mixes both: Interactions = Facebook interactions + TikTok likes + comments; Viewers = Facebook only. */
+const TILES: Record<Pf, readonly StatKey[]> = { all: ["views", "interactions", "viewers"], facebook: STAT_FIELDS.facebook, tiktok: STAT_FIELDS.tiktok };
+/** One number of a post on one platform. */
+function stat(c: ContentCard, p: Platform, k: StatKey) {
+  const v = c.stats[p];
+  if (!v) return 0;
+  return k === "interactions" && p === "tiktok" ? (v.likes ?? 0) + (v.comments ?? 0) : (v[k] ?? 0);
+}
 
 /** A period is a Monday (week mode) or the 1st of a month (month mode). */
 function shift(d: Date, mode: Mode, n: number) {
@@ -32,20 +40,24 @@ export default function PerformancePage() {
   const { t, locale } = useT();
   const [mode, setMode] = useState<Mode>("week");
   const [pf, setPf] = useState<Pf>("all");
-  const [metric, setMetric] = useState<MetricKey>("reach");
-  // start on the latest week that has numbers (or this week)
-  const latest = db.metrics.at(-1)?.weekStart;
+  const [picked, setMetric] = useState<StatKey>("views");
+  const metric = TILES[pf].includes(picked) ? picked : "views";
+  // numbers come from the posts marked Published in the Content Pipeline
+  const posts = db.cards.filter((c) => c.stage === "published" && c.plannedDate).sort((x, y) => (x.plannedDate + x.plannedTime < y.plannedDate + y.plannedTime ? 1 : -1));
+  // start on the latest period that has a published post (or today)
+  const latest = posts[0]?.plannedDate;
   const [cursor, setCursor] = useState(() => (latest ? new Date(latest + "T00:00:00") : new Date()));
 
   if (!can.seeReports(role)) return <Empty>{t("err.noAccess")}</Empty>;
 
   const period = startOf(cursor, mode);
-  const rows = db.metrics.filter((m) => pf === "all" || m.platform === pf);
-  // for months, a week counts in the month where its Monday falls
-  const sum = (p: Date, k: MetricKey) => rows.filter((m) => inPeriod(m.weekStart, p, mode)).reduce((a, m) => a + m[k], 0);
-  const has = (p: Date) => rows.some((m) => inPeriod(m.weekStart, p, mode));
+  const shown = (c: ContentCard) => platformsOf(c).filter((p) => pf === "all" || p === pf);
+  const of = (p: Date) => posts.filter((c) => inPeriod(c.plannedDate, p, mode) && shown(c).length > 0);
+  const sum = (p: Date, k: StatKey) => of(p).reduce((a, c) => a + shown(c).reduce((b, x) => b + stat(c, x, k), 0), 0);
+  const has = (p: Date) => of(p).some((c) => shown(c).some((x) => c.stats[x]));
   const prev = shift(period, mode, -1);
   const n = (v: number) => v.toLocaleString(locale);
+  const list = of(period);
 
   const label = (p: Date) =>
     mode === "week"
@@ -69,7 +81,7 @@ export default function PerformancePage() {
   )
     .sort((a, b) => b[1].i + b[1].a - (a[1].i + a[1].a))
     .slice(0, 5);
-  const published = db.cards.filter((c) => c.stage === "published" && inPeriod(c.plannedDate, period, mode)).length;
+  const published = list.length;
 
   return (
     <div className="space-y-3">
@@ -122,7 +134,7 @@ export default function PerformancePage() {
 
       {/* KPI tiles */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {METRICS.map((k) => {
+        {TILES[pf].map((k) => {
           const now = sum(period, k);
           const before = sum(prev, k);
           const diff = before ? Math.round(((now - before) / before) * 100) : null;
@@ -143,7 +155,7 @@ export default function PerformancePage() {
                   <Icon className="h-4 w-4" />
                 </span>
               </div>
-              <div className="mt-2 text-[28px] leading-none font-medium tracking-tight text-ink">{has(period) ? (k === "newFollowers" && now > 0 ? "+" : "") + n(now) : "—"}</div>
+              <div className="mt-2 text-[28px] leading-none font-medium tracking-tight text-ink">{has(period) ? n(now) : "—"}</div>
               <div className="mt-2 h-5 text-xs">
                 {diff !== null && has(period) && (
                   <span className={cn("inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 font-medium", diff >= 0 ? "bg-green-50 text-green-700" : "bg-rose-50 text-rose-700")}>
@@ -155,6 +167,18 @@ export default function PerformancePage() {
             </button>
           );
         })}
+        <div className="animate-rise rounded-[24px] border border-edge bg-card p-4 shadow-card">
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-ink-soft">{t("perf.posts")}</span>
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-chip/70 text-ink-soft">
+              <Newspaper className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="mt-2 text-[28px] leading-none font-medium tracking-tight text-ink">{n(published)}</div>
+          <div className="mt-2 h-5 text-xs text-ink-mute">
+            {of(prev).length > 0 && `${mode === "week" ? t("perf.vsWeek") : t("perf.vsMonth")}: ${n(of(prev).length)}`}
+          </div>
+        </div>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-3">
@@ -234,199 +258,109 @@ export default function PerformancePage() {
         </Panel>
       </div>
 
-      {/* screenshots for this period */}
-      {(() => {
-        const shots = db.shots.filter((x) => inPeriod(x.weekStart, period, mode) && (pf === "all" || x.platform === pf));
-        if (!shots.length) return null;
-        return (
-          <Panel className="animate-rise break-inside-avoid">
-            <PanelHeader title={t("shot.title")} count={shots.reduce((a, x) => a + x.imageUrls.length, 0)} />
-            <div className="flex flex-wrap gap-2.5">
-              {shots.flatMap((x) =>
-                x.imageUrls.map((u, i) => (
-                  <a key={x.id + i} href={u} target="_blank" rel="noreferrer" className="group relative">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={u} alt="" className="h-40 rounded-xl object-cover ring-1 ring-line transition group-hover:opacity-90 print:h-56" />
-                    <span className="absolute top-2 left-2 rounded-full bg-surface/90 p-0.5 shadow">
-                      <PlatformMark platform={x.platform} />
-                    </span>
-                  </a>
-                )),
-              )}
-            </div>
-          </Panel>
-        );
-      })()}
-
-      {can.enterMetrics(role) && <EnterNumbers key={db.metrics.length} />}
+      {/* published posts of this period, with their numbers */}
+      <Panel className="animate-rise">
+        <PanelHeader title={t("perf.postList")} count={list.length} />
+        {can.enterMetrics(role) && list.length > 0 && <p className="-mt-2 mb-4 text-sm text-ink-soft print:hidden">{t("perf.postListSub")}</p>}
+        {list.length === 0 ? (
+          <Empty>{t("perf.noPosts")}</Empty>
+        ) : (
+          <ul className="space-y-2">
+            {list.map((c) => (
+              <PostRow key={c.id + shown(c).join()} card={c} platforms={shown(c)} edit={can.enterMetrics(role)} />
+            ))}
+          </ul>
+        )}
+      </Panel>
     </div>
   );
 }
 
-/** Manager: type this week's numbers for both platforms. */
-function EnterNumbers() {
+type Draft = Partial<Record<Platform, Partial<Record<StatKey, string>>>>;
+const toDraft = (s: PostStats, platforms: Platform[]): Draft =>
+  Object.fromEntries(platforms.map((p) => [p, Object.fromEntries(STAT_FIELDS[p].map((k) => [k, s[p] ? String(s[p]![k] ?? 0) : ""]))])) as Draft;
+
+/** One published post: the manager types Interactions / Views / Viewers per platform; the client only reads them. */
+function PostRow({ card, platforms, edit }: { card: ContentCard; platforms: Platform[]; edit: boolean }) {
   const s = useDB();
   const { t, locale } = useT();
-  const [week, setWeek] = useState(() => toISODate(mondayOf(addDays(new Date(), -7))));
-  const [saved, setSaved] = useState(false);
-  const existing = (p: Platform) => s.db.metrics.find((m) => m.weekStart === week && m.platform === p);
-  const empty = { reach: 0, engagement: 0, newFollowers: 0, linkClicks: 0 };
-  const pick = (m?: WeeklyMetric) => (m ? { reach: m.reach, engagement: m.engagement, newFollowers: m.newFollowers, linkClicks: m.linkClicks } : empty);
-  const [vals, setVals] = useState(() => ({ facebook: pick(existing("facebook")), tiktok: pick(existing("tiktok")) }));
+  const [vals, setVals] = useState<Draft>(() => toDraft(card.stats, platforms));
+  const [state, setState] = useState<"" | "saving" | "saved" | "fail">("");
+  const dirty = JSON.stringify(vals) !== JSON.stringify(toDraft(card.stats, platforms));
 
-  const changeWeek = (iso: string) => {
-    const w = toISODate(mondayOf(new Date(iso + "T00:00:00")));
-    setWeek(w);
-    const f = (p: Platform) => pick(s.db.metrics.find((m) => m.weekStart === w && m.platform === p));
-    setVals({ facebook: f("facebook"), tiktok: f("tiktok") });
+  const save = async () => {
+    // keep the numbers of a platform that is filtered out; an all-empty platform means "not entered"
+    const next: PostStats = { ...card.stats };
+    for (const p of platforms) {
+      const v = vals[p]!;
+      const keys: readonly StatKey[] = STAT_FIELDS[p];
+      if (keys.every((k) => !v[k])) delete next[p];
+      else next[p] = Object.fromEntries(keys.map((k) => [k, Number(v[k]) || 0]));
+    }
+    setState("saving");
+    const ok = await s.savePostStats(card.id, next);
+    setState(ok ? "saved" : "fail");
   };
 
   return (
-    <Panel className="animate-rise print:hidden">
+    <li className="break-inside-avoid rounded-2xl border border-edge bg-surface p-3 shadow-card sm:p-4">
       <form
+        className="flex flex-col gap-3 xl:flex-row xl:items-center"
         onSubmit={(e) => {
           e.preventDefault();
-          s.saveMetric(week, "facebook", vals.facebook);
-          s.saveMetric(week, "tiktok", vals.tiktok);
-          setSaved(true);
-          setTimeout(() => setSaved(false), 2000);
+          if (dirty) save();
         }}
       >
-        <PanelHeader title={t("shot.enter")}>
-          <Button type="submit">
-            <Save className="h-4 w-4" /> {saved ? t("perf.saved") : t("perf.save")}
-          </Button>
-        </PanelHeader>
-        <p className="-mt-2 mb-4 text-sm text-ink-soft">{t("shot.enterSub")}</p>
-        <div className="mb-4 max-w-xs">
-          <Field label={t("perf.weekOf")} hint={fmtDate(week, locale) + " – " + fmtDate(toISODate(addDays(new Date(week + "T00:00:00"), 6)), locale)}>
-            <input type="date" className={inputCls} value={week} onChange={(e) => e.target.value && changeWeek(e.target.value)} />
-          </Field>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium text-ink">{card.title || "—"}</div>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-mute">
+            <span>{fmtDate(card.plannedDate, locale)}</span>
+            <CategoryChip category={card.category} />
+          </div>
         </div>
-        <div className="grid gap-3 md:grid-cols-2">
-          {(["facebook", "tiktok"] as const).map((p) => (
-            <div key={p} className="rounded-2xl border border-edge bg-surface p-4 shadow-card">
-              <div className="mb-3 flex items-center gap-2 text-sm font-medium">
-                <PlatformMark platform={p} className="h-5 w-5 text-[10px]" /> {p === "facebook" ? "Facebook" : "TikTok"}
-              </div>
-              <ShotBox week={week} platform={p} onRead={(n) => setVals((v) => ({ ...v, [p]: n }))} />
-              <div className="grid grid-cols-2 gap-2.5">
-                {METRICS.map((k) => (
-                  <Field key={k} label={t(`perf.${k}`)}>
+        <div className="flex flex-col gap-2.5 md:flex-row md:gap-4">
+          {platforms.map((p) => (
+            <div key={p} className="flex items-end gap-2">
+              <PlatformMark platform={p} className="mb-2 h-5 w-5 shrink-0 text-[10px]" />
+              {STAT_FIELDS[p].map((k) => (
+                <label key={k} className="block w-full min-w-0 md:w-24">
+                  <span className="mb-1 block truncate text-[11px] text-ink-mute">{t(`perf.${k}`)}</span>
+                  {edit ? (
                     <input
-                      type="number"
-                      min={0}
-                      className={inputCls}
-                      value={vals[p][k] || ""}
+                      inputMode="numeric"
+                      className={cn(inputCls, "tabular-nums")}
+                      value={vals[p]?.[k] ?? ""}
                       placeholder="0"
-                      onChange={(e) => setVals({ ...vals, [p]: { ...vals[p], [k]: Number(e.target.value) || 0 } })}
+                      aria-label={`${p === "facebook" ? "Facebook" : "TikTok"} ${t(`perf.${k}`)}`}
+                      onChange={(e) => {
+                        setState("");
+                        setVals({ ...vals, [p]: { ...vals[p]!, [k]: e.target.value.replace(/\D/g, "").slice(0, 12) } });
+                      }}
                     />
-                  </Field>
-                ))}
-              </div>
+                  ) : (
+                    <span className="block text-sm font-medium tabular-nums text-ink">{card.stats[p] ? (card.stats[p]![k] ?? 0).toLocaleString(locale) : "—"}</span>
+                  )}
+                </label>
+              ))}
             </div>
           ))}
         </div>
+        {edit && (
+          <div className="flex items-center gap-2 xl:w-36 xl:justify-end print:hidden">
+            {state === "saved" && !dirty ? (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700">
+                <Check className="h-3.5 w-3.5" /> {t("perf.saved")}
+              </span>
+            ) : (
+              <Button type="submit" size="sm" variant={dirty ? "primary" : "secondary"} disabled={!dirty || state === "saving"}>
+                <Save className="h-3.5 w-3.5" /> {t("perf.save")}
+              </Button>
+            )}
+          </div>
+        )}
       </form>
-    </Panel>
-  );
-}
-
-/** Screenshots for one week + platform, and "Read numbers with AI". */
-function ShotBox({ week, platform, onRead }: { week: string; platform: Platform; onRead: (n: Pick<WeeklyMetric, MetricKey>) => void }) {
-  const s = useDB();
-  const { t } = useT();
-  const input = useRef<HTMLInputElement>(null);
-  const [queue, setQueue] = useState<File[]>([]);
-  const [busy, setBusy] = useState<"" | "upload" | "read">("");
-  const [pct, setPct] = useState(0);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [drag, setDrag] = useState(false);
-  const shots = s.db.shots.filter((x) => x.weekStart === week && x.platform === platform);
-
-  const add = (files: FileList | File[] | null) => files && setQueue((q) => [...q, ...Array.from(files).filter((f) => f.type.startsWith("image/"))].slice(0, 8));
-
-  const read = async () => {
-    setMsg(null);
-    const ids = shots.map((x) => x.id);
-    if (queue.length) {
-      setBusy("upload");
-      const r = await s.addShots(week, platform, queue, setPct);
-      if (r.error) {
-        setBusy("");
-        return setMsg({ ok: false, text: t(r.error) });
-      }
-      ids.push(r.id);
-      setQueue([]);
-    }
-    if (!ids.length) return setBusy("");
-    setBusy("read");
-    const r = await s.readMetrics(ids);
-    setBusy("");
-    if (r.error || !r.numbers) return setMsg({ ok: false, text: t(r.error ?? "err.aiRead") });
-    onRead(r.numbers);
-    setMsg({ ok: true, text: t("shot.readOk") });
-  };
-
-  return (
-    <div className="mb-3 space-y-2">
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDrag(true);
-        }}
-        onDragLeave={() => setDrag(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDrag(false);
-          add(e.dataTransfer.files);
-        }}
-        onPaste={(e) => add(e.clipboardData.files)}
-        tabIndex={0}
-        onClick={() => input.current?.click()}
-        className={cn(
-          "flex cursor-pointer flex-wrap items-center gap-2 rounded-2xl border-2 border-dashed p-2.5 outline-none transition focus:border-primary/50",
-          drag ? "border-primary bg-primary-soft/40" : "border-gray-300 bg-frame/60 hover:border-primary/40",
-        )}
-      >
-        {shots.flatMap((x) =>
-          x.imageUrls.map((u, i) => (
-            <span key={x.id + i} className="relative" onClick={(e) => e.stopPropagation()}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={u} alt="" className="h-14 w-14 rounded-lg object-cover ring-1 ring-line" />
-              {i === 0 && (
-                <button
-                  type="button"
-                  onClick={() => confirm(t("shot.deleteConfirm")) && s.deleteShot(x.id)}
-                  className="absolute -top-1.5 -right-1.5 grid h-5 w-5 place-items-center rounded-full bg-ink text-white"
-                  aria-label="Delete"
-                >
-                  <Trash className="h-3 w-3" />
-                </button>
-              )}
-            </span>
-          )),
-        )}
-        {queue.map((f, i) => (
-          <span key={i} className="grid h-14 w-14 place-items-center rounded-lg bg-primary-soft text-[10px] text-primary ring-1 ring-primary/30">
-            {t("shot.new")}
-          </span>
-        ))}
-        <span className="flex items-center gap-1.5 px-1 text-xs text-ink-soft">
-          <ImagePlus className="h-4 w-4" /> {t("shot.drop")}
-        </span>
-        <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => (add(e.target.files), (e.target.value = ""))} />
-      </div>
-      <Button type="button" size="sm" variant="secondary" disabled={!!busy || (!queue.length && !shots.length)} onClick={read}>
-        <Sparkles className="h-3.5 w-3.5 text-primary" />
-        {busy === "upload" ? `${t("up.uploading")} ${pct}%` : busy === "read" ? t("shot.reading") : t("shot.read")}
-      </Button>
-      {msg &&
-        (msg.ok ? (
-          <p className="text-xs text-green-700">{msg.text}</p>
-        ) : (
-          <Alert onClose={() => setMsg(null)}>{msg.text}</Alert>
-        ))}
-    </div>
+      {state === "fail" && <p className="mt-2 text-xs text-rose-700">{t("perf.saveFail")}</p>}
+      {!edit && platforms.every((p) => !card.stats[p]) && <p className="mt-2 text-xs text-ink-mute">{t("perf.noNumbers")}</p>}
+    </li>
   );
 }

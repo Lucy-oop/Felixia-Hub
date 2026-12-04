@@ -32,6 +32,7 @@ import type {
   Inquiry,
   JobOrder,
   MetricShot,
+  PostStats,
   Platform,
   Profile,
   Reference,
@@ -225,6 +226,7 @@ function blankCard(p: Partial<ContentCard>): ContentCard {
     review: { status: "none" },
     plan: { status: "draft" },
     posted: {},
+    stats: {},
     fbPostId: null,
     fbScheduleStatus: null,
     fbScheduleError: "",
@@ -336,7 +338,7 @@ export async function uploadFile(
 async function checkSchema(): Promise<string[]> {
   const probe = async (cols: string) =>
     !(await supabase.from("content_cards").select(cols).limit(1)).error;
-  const [p4, p5, p12, p13, p15] = await Promise.all([
+  const [p4, p5, p12, p13, p15, p16] = await Promise.all([
     probe("plan_status, plan_note, plan_at, posted"),
     probe("client_note"),
     // AI month plan holiday edits; only the manager can read the table, so only report it for them
@@ -347,9 +349,10 @@ async function checkSchema(): Promise<string[]> {
       .then((r) => !r.error || !/month_holidays|schema cache|does not exist/i.test(r.error.message)),
     probe("fb_post_id, fb_schedule_status, fb_schedule_error, fb_scheduled_for"),
     probe("graphic_urls"),
+    probe("stats"),
   ]);
   hasGraphicList = p15;
-  return [!p4 && "phase4.sql", !p5 && "phase5.sql", !p12 && "phase12.sql", !p13 && "phase13.sql", !p15 && "phase15.sql"].filter(
+  return [!p4 && "phase4.sql", !p5 && "phase5.sql", !p12 && "phase12.sql", !p13 && "phase13.sql", !p15 && "phase15.sql", !p16 && "phase16.sql"].filter(
     (x): x is string => !!x,
   );
 }
@@ -508,6 +511,7 @@ async function loadAll(): Promise<DB> {
         at: r.plan_at ?? undefined,
       },
       posted: r.posted ?? {},
+      stats: r.stats ?? {},
       fbPostId: r.fb_post_id ?? null,
       fbScheduleStatus: r.fb_schedule_status ?? null,
       fbScheduleError: r.fb_schedule_error ?? "",
@@ -1882,6 +1886,15 @@ function useStoreValue() {
       const json = await res.json().catch(() => ({}));
       if (!res.ok) return { error: json.error ?? `Error ${res.status}` };
       return { numbers: json };
+    },
+
+    // ---- Numbers per published post ----
+    /** Save the typed Facebook / TikTok numbers of one post. false = couldn't save (e.g. phase16.sql not run). */
+    savePostStats(id: string, stats: PostStats) {
+      return run(
+        () => supabase.from("content_cards").update({ stats }).eq("id", id).select("id"),
+        `updated the numbers of "${find(id)?.title ?? ""}"`,
+      );
     },
 
     // ---- Weekly numbers ----

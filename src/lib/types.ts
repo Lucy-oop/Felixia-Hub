@@ -110,6 +110,14 @@ export interface PlanInfo {
 /** Which places are already posted, with the live link. */
 export type Posted = Partial<Record<Placement, { at: string; url: string }>>;
 
+/** Numbers the manager types for a published post, per platform. */
+export const STAT_FIELDS = {
+  facebook: ["interactions", "views", "viewers"],
+  tiktok: ["views", "likes", "comments"],
+} as const satisfies Record<Platform, readonly string[]>;
+export type StatKey = (typeof STAT_FIELDS)[Platform][number];
+export type PostStats = Partial<Record<Platform, Partial<Record<StatKey, number>>>>;
+
 export type FbScheduleStatus = "pending" | "scheduled" | "failed" | null;
 
 export interface ContentCard {
@@ -142,6 +150,7 @@ export interface ContentCard {
   review: Review;
   plan: PlanInfo;
   posted: Posted;
+  stats: PostStats; // performance numbers (supabase/phase16.sql)
   /** Facebook auto-scheduling (written only by /api/facebook/schedule). */
   fbPostId: string | null;
   fbScheduleStatus: FbScheduleStatus;
